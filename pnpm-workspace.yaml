@@ -1,0 +1,6 @@
+allowBuilds:
+  sharp: false
+  '@parcel/watcher': false
+  '@swc/core': false
+  esbuild: false
+  workerd: false

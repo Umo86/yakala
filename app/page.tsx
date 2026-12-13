@@ -1,0 +1,647 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import { NextIntlClientProvider, useTranslations } from "next-intl";
+import {
+  Globe,
+  MapPin,
+  ChevronDown,
+  Heart,
+  Clock3,
+  Compass,
+  Ticket,
+  Search,
+  ArrowUpDown,
+  X,
+  Timer,
+  Tags,
+  UserRound,
+  ChevronRight,
+  Check,
+  Store,
+} from "lucide-react";
+import en from "../messages/en.json";
+import tr from "../messages/tr.json";
+import { areas, catalog, Deal } from "../lib/catalog";
+import { Account, useAccount } from "./account";
+import Business from "./business";
+import { db } from "./account";
+import { Toolbar, Locate, MapView } from "./discovery";
+import {
+  blank,
+  centres,
+  market,
+  distances,
+  Point,
+  london,
+  enrich,
+} from "../lib/market";
+import { matches } from "../lib/market";
+import Post from "./post";
+import { ArrowRight, ArrowLeft } from "lucide-react";
+import { Banner, Vendors, Storefront, directory } from "./vendors";
+import Dashboard from "./dashboard";
+export default function Page() {
+  const [lang, L] = useState("en");
+  useEffect(() => {
+    L(localStorage.lang === "tr" ? "tr" : "en");
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
+      navigator.serviceWorker.register("/sw.js");
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+  return (
+    <NextIntlClientProvider
+      locale={lang}
+      timeZone="Europe/London"
+      messages={lang === "en" ? en : tr}
+    >
+      <Home
+        lang={lang}
+        change={() => L((localStorage.lang = lang === "en" ? "tr" : "en"))}
+      />
+    </NextIntlClientProvider>
+  );
+}
+function Home({ lang, change }: { lang: string; change: () => void }) {
+  const t = useTranslations(),
+    account = useAccount();
+  const [area, A] = useState(0),
+    [view, V] = useState("discover"),
+    [offers, O] = useState(false),
+    [sort, S] = useState("sort"),
+    [query, Q] = useState(""),
+    [favorites, F] = useState<(number | string)[]>([]),
+    [modal, M] = useState(""),
+    [detail, D] = useState<Deal>(catalog[0]),
+    [role, R] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    A(areas[Number(localStorage.area)] ? Number(localStorage.area) : 0);
+    F(JSON.parse(localStorage.favorites || "[]"));
+  }, []);
+  useEffect(() => {
+    if (modal) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [modal]);
+  const [route, setRoute] = useState("");
+  useEffect(() => {
+    const sync = () => {
+      setRoute(location.hash);
+      M("");
+      R("");
+      window.scrollTo(0, 0);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const shopRoute = route.startsWith("#shop/"),
+    all = route === "#shops";
+  const visit = (d: Deal) => {
+    M("");
+    R("");
+    location.hash = "shop/" + d.shopId;
+  };
+  const [term, setTerm] = useState("");
+  function go(page: string) {
+    if (route) {
+      history.pushState(null, "", location.pathname);
+      setRoute("");
+    }
+    setTerm("");
+    window.scrollTo(0, 0);
+
+    R("");
+    V(page);
+    Q("");
+    M("");
+  }
+  function toggle(id: number | string) {
+    const next = favorites.includes(id)
+      ? favorites.filter((i) => i !== id)
+      : [...favorites, id];
+    F(next);
+    localStorage.favorites = JSON.stringify(next);
+  }
+  const [items, itemsSet] = useState<Deal[]>(db ? [] : catalog.map(enrich)),
+    [filter, setFilter] = useState(blank),
+    [map, setMap] = useState(false),
+    [position, positionSet] = useState<Point | null>(null),
+    [label, setLabel] = useState(""),
+    [now, setNow] = useState(0),
+    [failed, fail] = useState(false);
+  async function refresh() {
+    try {
+      itemsSet(await market());
+      fail(false);
+    } catch {
+      fail(true);
+    }
+  }
+  useEffect(() => {
+    refresh();
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [account.uid]);
+  const miles = (d: Deal) =>
+    position
+      ? distances(position, { lat: d.lat!, lng: d.lng! })
+      : d.distance[area];
+  const active = items.filter((d) => !d.ends || d.end > now);
+  const groups = directory(active, miles),
+    group = groups.find((x) => x.d.shopId === route.slice(6));
+  const home = view === "discover" && !shopRoute && !all;
+  const visibleGroups = groups.filter(({ d }) =>
+    (d.shop + " " + d.address)
+      .toLocaleLowerCase(lang)
+      .includes(term.trim().toLocaleLowerCase(lang)),
+  );
+  const show = (d: Deal) => {
+    D(d);
+    M("deal");
+  };
+  const closing = (d: Deal) =>
+    d.ends
+      ? d.end
+      : new Date(
+          london(new Date(now)).slice(0, 10) + "T" + d.time.slice(-5) + ":00Z",
+        ).getTime();
+  const list = shopRoute
+    ? group?.rows || []
+    : all
+      ? []
+      : active
+          .filter((d) => matches(d, filter, miles(d), now))
+          .filter((d) =>
+            view === "saved"
+              ? favorites.includes(d.id)
+              : view === "discover" && offers === !!d.offer,
+          )
+          .filter((d) =>
+            ((d.title || t(d.key)) + " " + d.shop)
+              .toLocaleLowerCase(lang)
+              .includes(query.trim().toLocaleLowerCase(lang)),
+          )
+          .sort((a, b) =>
+            sort === "sort"
+              ? miles(a) - miles(b)
+              : sort === "end"
+                ? closing(a) - closing(b)
+                : a.price - b.price,
+          );
+  function info(d: Deal, compact = false) {
+    return (
+      <div className="info">
+        <div className={"row muted" + (compact ? " miles" : "")}>
+          {!compact && (
+            <>
+              <Store size={15} />
+              {d.shop}
+              <span>·</span>
+            </>
+          )}
+          {miles(d)} mi
+        </div>
+        <h2>{d.title || t(d.key)}</h2>
+        <div className="row muted">
+          <Clock3 size={15} />
+          {!d.starts && t(d.stock ? "today" : "valid")} {d.time}
+        </div>
+        <div className="row price">
+          £{d.price.toFixed(2)} <s>£{d.old.toFixed(2)}</s>
+          {!!d.stock && <small>{t("left", { n: d.stock })}</small>}
+        </div>
+      </div>
+    );
+  }
+  const searchBox = (
+    <form
+      className="row search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        document
+          .getElementById(all ? "directory" : "results")
+          ?.scrollIntoView({ behavior: "smooth" });
+      }}
+    >
+      <Search />
+      <input
+        type="search"
+        aria-label={t("search")}
+        placeholder={t("search")}
+        value={all ? term : query}
+        onChange={(e) => (all ? setTerm(e.target.value) : Q(e.target.value))}
+      />
+      <button aria-label={t("browse")}>
+        <ArrowRight />
+      </button>
+    </form>
+  );
+  const nav = (
+    <nav>
+      {[Compass, Heart, Ticket].map((Icon, i) => {
+        const k = ["discover", "saved", "book"][i];
+        return (
+          <button
+            key={k}
+            aria-pressed={view === k && !shopRoute && !all}
+            onClick={() => go(k)}
+          >
+            <Icon />
+            {t(k)}
+          </button>
+        );
+      })}
+    </nav>
+  );
+  const language = (
+    <button aria-label={t("language")} onClick={change}>
+      <Globe />
+      {lang.toUpperCase()}
+    </button>
+  );
+  return (
+    <>
+      <header>
+        <div className="wrap row">
+          <button className="logo" onClick={() => go("discover")}>
+            <img width="37" alt="" src="/mark.svg" />
+            Yakala
+          </button>
+          {!role && (
+            <button className="location" onClick={() => M("area")}>
+              <MapPin />
+              {position ? label || t("here") : areas[area]}
+              <ChevronDown size={16} />
+            </button>
+          )}
+          {!role && nav}
+          <div className="row tools">
+            {language}
+            <button className="primary" onClick={() => M("account")}>
+              <UserRound />
+              {t(account.email ? "account" : "sign")}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        {role === "post" ? (
+          <Post
+            key={account.uid}
+            mode={role}
+            rows={active}
+            refresh={refresh}
+            back={() => go("discover")}
+            view={show}
+          />
+        ) : role === "apply" || role === "review" ? (
+          <Business
+            key={role + account.uid}
+            review={role === "review"}
+            uid={account.uid}
+            admin={account.assigned.includes("admin")}
+            back={() => go("discover")}
+            navigate={R}
+          />
+        ) : role ? (
+          <Dashboard
+            manage={() => R("post")}
+            key={role}
+            role={role}
+            back={() => go("discover")}
+          />
+        ) : (
+          <>
+            {(shopRoute || all) && (
+              <button
+                className="backShop"
+                onClick={() => {
+                  go("discover");
+                }}
+              >
+                <ArrowLeft />
+                {t("back")}
+              </button>
+            )}
+            {shopRoute && group && (
+              <Storefront key={group.d.shopId} group={group} />
+            )}
+            {all && (
+              <>
+                <div className="row title">
+                  <h1>{t("allShops")}</h1>
+                  {searchBox}
+                </div>
+                <Vendors
+                  groups={visibleGroups}
+                  visit={visit}
+                  full
+                  expand={() => {}}
+                />
+                {!visibleGroups.length && <p>{t("none")}</p>}
+              </>
+            )}
+            {home && (
+              <>
+                <Banner groups={groups} visit={visit}>
+                  {searchBox}
+                </Banner>
+                {!!groups.length && (
+                  <Vendors
+                    groups={groups}
+                    visit={visit}
+                    full={false}
+                    expand={() => {
+                      setTerm("");
+                      location.hash = "shops";
+                    }}
+                  />
+                )}
+              </>
+            )}
+            {!shopRoute && !all && (
+              <div className="resultHead" id="results">
+                <div className="row title">
+                  <h1>{t(view === "discover" ? "near" : view)}</h1>
+                  {!db && <span className="badge">{t("demo")}</span>}
+                  {view === "saved" && searchBox}
+                </div>
+                {view !== "book" && (
+                  <div className="row tabs">
+                    {view === "discover" &&
+                      [Timer, Tags].map((I, i) => (
+                        <button
+                          key={i}
+                          aria-pressed={offers === !!i}
+                          onClick={() => O(!!i)}
+                        >
+                          <I />
+                          {t(i ? "offers" : "last")}
+                        </button>
+                      ))}
+                    <label className="row sort">
+                      <ArrowUpDown size={16} />
+                      {t(sort)}
+                      <ChevronDown size={15} />
+                      <select
+                        aria-label={t("sort")}
+                        value={sort}
+                        onChange={(e) => S(e.target.value)}
+                      >
+                        {["sort", "end", "cheap"].map((k) => (
+                          <option key={k} value={k}>
+                            {t(k)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+            {!shopRoute && !all && view !== "book" && (
+              <Toolbar
+                filter={filter}
+                set={setFilter}
+                map={map}
+                flip={() => setMap(!map)}
+              />
+            )}
+            {failed && (
+              <button onClick={refresh}>
+                {t("failed")} {t("refresh")}
+              </button>
+            )}
+            {map && !shopRoute && list.length > 0 ? (
+              <>
+                <p>{!db && t("sampleMap")}</p>
+                <MapView
+                  rows={list}
+                  centre={position || centres[area]}
+                  open={show}
+                />
+              </>
+            ) : (
+              <div className="cards">
+                {list.map((d) => (
+                  <article key={d.id} className="listing">
+                    {!shopRoute && (
+                      <button
+                        className="visitShop"
+                        aria-label={t("visit") + " " + d.shop}
+                        onClick={() => visit(d)}
+                      >
+                        <Store />
+                        <span>{d.shop}</span>
+                        <ChevronRight />
+                      </button>
+                    )}
+                    <button
+                      className="card"
+                      onClick={() => {
+                        D(d);
+                        M("deal");
+                      }}
+                    >
+                      <img src={d.photo} alt="" />
+                      <b>−{d.discount}%</b>
+                      {info(d, !shopRoute)}
+                    </button>
+
+                    <button
+                      aria-label={t(
+                        favorites.includes(d.id) ? "remove" : "save",
+                      )}
+                      className="heart"
+                      aria-pressed={favorites.includes(d.id)}
+                      onClick={() => toggle(d.id)}
+                    >
+                      <Heart
+                        fill={
+                          favorites.includes(d.id) ? "currentColor" : "none"
+                        }
+                      />
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+            {!all && !list.length && (
+              <div className="empty">
+                <p>
+                  {t(
+                    shopRoute
+                      ? "shopGone"
+                      : view === "book"
+                        ? "nobook"
+                        : view === "saved" && !favorites.length
+                          ? "nosave"
+                          : "none",
+                  )}
+                </p>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    view === "book" || shopRoute
+                      ? go("discover")
+                      : (Q(""), setFilter(blank), V("discover"))
+                  }
+                >
+                  {t(view === "book" || shopRoute ? "discover" : "reset")}
+                </button>
+              </div>
+            )}
+            <footer>
+              <button
+                onClick={() => (db && !account.uid ? M("account") : R("apply"))}
+              >
+                {t("join")}
+                <ChevronRight />
+              </button>
+              {!db && t("sample")}
+              <button onClick={() => M("account")}>
+                {t("views")}
+                <ChevronRight />
+              </button>
+            </footer>
+          </>
+        )}
+      </main>
+      <dialog
+        ref={dialog}
+        onCancel={() => M("")}
+        onClick={(e) => {
+          if (e.target === dialog.current) M("");
+        }}
+      >
+        <div className="panel">
+          <div className="row">
+            {language}
+            <button
+              className="ml-auto"
+              aria-label={t("close")}
+              onClick={() => M("")}
+            >
+              <X />
+            </button>
+          </div>
+          {modal === "area" ? (
+            <>
+              <h2>{t("where")}</h2>
+              <Locate
+                set={(p, name) => {
+                  positionSet(p);
+                  setLabel(name);
+                  M("");
+                }}
+              />
+              {areas.map((a, i) => (
+                <button
+                  className="wide"
+                  key={a}
+                  onClick={() => {
+                    positionSet(null);
+                    A(i);
+                    localStorage.area = i;
+                    M("");
+                  }}
+                >
+                  <MapPin />
+                  {a}
+                  {area === i && <Check />}
+                </button>
+              ))}
+            </>
+          ) : modal === "offer" ? (
+            <div className="empty">
+              <h2>{detail.shop}</h2>
+              <p>{t("offerLabel")}</p>
+              <h1>{detail.title || t(detail.key)}</h1>
+              <strong>£{detail.price.toFixed(2)}</strong>
+              <p>{detail.time}</p>
+              {!db && <p>{t("demo")}</p>}
+            </div>
+          ) : modal === "deal" ? (
+            <>
+              <img className="rounded-xl" src={detail.photo} alt="" />
+              {info(detail)}
+              {!shopRoute && (
+                <button className="wide" onClick={() => visit(detail)}>
+                  <Store />
+                  {t("visit")} · {detail.shop}
+                  <ChevronRight />
+                </button>
+              )}
+              <div className="detailText">
+                <p>{detail.description}</p>
+                <strong>{detail.address}</strong>
+                <p>
+                  {t("hoursShort")} · {detail.hours}
+                </p>
+                {detail.tags?.map((k) => (
+                  <span className="badge" key={k}>
+                    {t(k)}
+                  </span>
+                ))}
+                <p>
+                  {t("allergens")} ·{" "}
+                  {detail.allergens || (!detail.title ? t("sampleFood") : "—")}
+                </p>
+                {detail.use_by && (
+                  <p>
+                    {t("useBy")} · {detail.use_by}
+                  </p>
+                )}
+                {detail.best_before && (
+                  <p>
+                    {t("bestBefore")} · {detail.best_before}
+                  </p>
+                )}
+                {!detail.offer && (
+                  <p>
+                    {t("window")} · {detail.minutes}
+                  </p>
+                )}
+                <a
+                  className="wide"
+                  href={
+                    "https://www.google.com/maps/dir/?api=1&destination=" +
+                    encodeURIComponent(detail.address || "")
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t("directions")}
+                </a>
+              </div>
+              {detail.offer && (
+                <button className="wide primary" onClick={() => M("offer")}>
+                  {t("show")}
+                </button>
+              )}
+              <p>{t(detail.stock ? "store" : "offerinfo")}</p>
+              {!db && <p>{t("sample")}</p>}
+              <button
+                className="wide primary"
+                onClick={() => toggle(detail.id)}
+              >
+                {t(favorites.includes(detail.id) ? "remove" : "save")}
+              </button>
+            </>
+          ) : (
+            <Account
+              {...account}
+              open={(r) => {
+                R(r);
+                M("");
+              }}
+            />
+          )}
+        </div>
+      </dialog>
+    </>
+  );
+}
