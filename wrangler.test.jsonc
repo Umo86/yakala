@@ -24,8 +24,8 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "yakala-claude-media" }],
   "vars": {
     "TEST_SITE": "1",
-    "TEAM_DOMAIN": "",
-    "POLICY_AUD": "",
+    "TEAM_DOMAIN": "https://steep-meadow-b36e.cloudflareaccess.com",
+    "POLICY_AUD": "76831b0dcd3c4a23174331351dd2ddec9600777029cef299939dc7ddd11a9d7b",
     "STRIPE_PRICE": "price_1Um1muRpfc7S9gNw1O1XOK83",
   },
 }

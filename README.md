@@ -33,7 +33,9 @@ Customers may hold 3 open reservations. A missed pickup or a no-show adds a stri
 
 ## Private test site
 
-wrangler.test.jsonc publishes the connected app as yakala-claude, with its own D1 database and secrets. Every request, pages included, must carry a valid Cloudflare Access pass; worker/gate.ts checks it and refuses everyone while TEAM_DOMAIN or POLICY_AUD is empty. Photo uploads need an R2 bucket called yakala-claude-media; enable R2 in the dashboard and create it before deploying with this file.
+wrangler.test.jsonc publishes the connected app as yakala-claude, with its own D1 database and secrets. Every request, pages included, must carry a valid Cloudflare Access pass; worker/gate.ts checks it and refuses everyone while TEAM_DOMAIN or POLICY_AUD is empty. Photo uploads need an R2 bucket called yakala-claude-media; enable R2 in the dashboard and create it before deploying with this file. Until then, deploy from a temporary copy without the r2_buckets line; photo uploads will fail.
+
+Who can get in is set by the "Yakala testers" policy in Cloudflare: Zero Trust → Access controls → Policies. It lists single email addresses; never use an "email domain" rule for a public provider such as outlook.com. The policy is attached to the Worker under its Access tab, with the scope All traffic.
 
 The test site cannot send email. Invited testers see their sign-in code on screen, for their own address or any address ending in @yakala.test. That includes admin@yakala.test, so everyone invited can act as an admin. Never set TEST_SITE on the real site.
 
