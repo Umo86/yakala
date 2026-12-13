@@ -31,6 +31,14 @@ Sign-in codes are printed in the Wrangler window, not emailed. Sample accounts a
 
 Customers may hold 3 open reservations. A missed pickup or a no-show adds a strike for 30 days, and 3 strikes pause reservations for 7 days. Admins can change these numbers in the admin panel. Customers can cancel free until time runs out. A shop cancellation never adds a strike, and its stock is not put back on sale. Scanning a code close to the deadline allows 5 more minutes to pay, but never past a use-by date. Stock, strikes and bans are applied by database triggers so two customers cannot get the same last item.
 
+## Private test site
+
+wrangler.test.jsonc publishes the connected app as yakala-claude, with its own D1 database and secrets. Every request, pages included, must carry a valid Cloudflare Access pass; worker/gate.ts checks it and refuses everyone while TEAM_DOMAIN or POLICY_AUD is empty. Photo uploads need an R2 bucket called yakala-claude-media; enable R2 in the dashboard and create it before deploying with this file.
+
+The test site cannot send email. Invited testers see their sign-in code on screen, for their own address or any address ending in @yakala.test. That includes admin@yakala.test, so everyone invited can act as an admin. Never set TEST_SITE on the real site.
+
+To publish: build with NEXT_PUBLIC_WORKER=1, then run `wrangler deploy -c wrangler.test.jsonc`. Apply new migrations with `wrangler d1 migrations apply yakala-claude --remote -c wrangler.test.jsonc`. `node scripts/seed.mjs 14` prints sample deals that last 14 days.
+
 ## Notifications
 
 Customers hear when a reservation is confirmed, about to run out, expired, marked as not collected or cancelled by the shop, and when a strike is removed. They can follow shops, save searches and wait for sold-out deals. Everything appears in the in-app list. Phone alerts use Web Push and need the VAPID_KEY secret. The push itself is empty; the phone fetches the wording from Yakala, so push services never see it. On iPhone the app must first be added to the home screen.

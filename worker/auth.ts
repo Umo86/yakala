@@ -78,14 +78,26 @@ function address(value: unknown) {
   );
   return email;
 }
-async function sendCode(env: Config, req: Request, body: any) {
+async function sendCode(
+  env: Config,
+  req: Request,
+  body: any,
+  guest: string | null,
+) {
   const email = address(body.email),
     now = Date.now(),
     ip = req.headers.get("cf-connecting-ip") || "local",
     code = pick("0123456789", 6),
     id = crypto.randomUUID(),
     local = ["localhost", "127.0.0.1"].includes(new URL(req.url).hostname);
-  check(local || (env.EMAIL && env.EMAIL_FROM), 503, "not_configured");
+  // Invited testers can use their own address or the sample people. They see the
+  // code on screen, because the test site cannot send email.
+  const shown =
+    !!env.TEST_SITE &&
+    !!guest &&
+    (email === guest || email.endsWith("@yakala.test"));
+  check(!env.TEST_SITE || shown, 403, "test_only");
+  check(local || shown || (env.EMAIL && env.EMAIL_FROM), 503, "not_configured");
   const saved = await env.DB.prepare(
     `INSERT INTO login_codes(id,email,ip,hash,created) SELECT ?,?,?,?,?
      WHERE NOT EXISTS (SELECT 1 FROM login_codes WHERE email=? AND created>?)
@@ -107,6 +119,7 @@ async function sendCode(env: Config, req: Request, body: any) {
     )
     .run();
   check(saved.meta.changes, 429, "slow_down");
+  if (shown) return { code };
   // Only a request to this computer can have a local hostname.
   if (local) {
     console.log("Local sign-in code for " + email + ": " + code);
@@ -226,6 +239,7 @@ export async function auth(
   req: Request,
   action: string,
   body: any,
+  guest: string | null,
 ) {
   switch (req.method + " " + action) {
     case "GET google":
@@ -233,7 +247,7 @@ export async function auth(
     case "GET google/callback":
       return google(env, req, true);
     case "POST code":
-      return sendCode(env, req, body);
+      return sendCode(env, req, body, guest);
     case "POST verify":
       return verifyCode(env, req, body);
     case "POST logout": {

@@ -42,6 +42,7 @@ const problems = [
   "bad_photo",
   "suspended",
   "search_limit",
+  "test_only",
 ];
 /** The translation key that explains an error from the server. */
 export const problem = (e: any): string =>
@@ -94,23 +95,33 @@ function SignIn({ done, failed }: { done: () => void; failed: boolean }) {
     [email, setEmail] = useState(""),
     [code, setCode] = useState(""),
     [sent, setSent] = useState(false),
+    [test, setTest] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(failed ? "error" : "");
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const { error } = await (sent
+    const { data, error } = await (sent
       ? db!.rpc("auth/verify", { email, code })
       : db!.rpc("auth/code", { email, lang }));
     setBusy(false);
     if (error) setError(problem(error));
     else if (sent) done();
-    else setSent(true);
+    else {
+      // Only the private test site answers with the code.
+      setTest(!!data?.code);
+      setCode(data?.code || "");
+      setSent(true);
+    }
   }
   return (
     <form className="signIn" onSubmit={submit}>
-      <p>{t(sent ? "codeSent" : "signNote", { email })}</p>
+      <p>
+        {t(test && sent ? "testCode" : sent ? "codeSent" : "signNote", {
+          email,
+        })}
+      </p>
       {process.env.NEXT_PUBLIC_GOOGLE === "1" && !sent && (
         <a className="wide row" href="/api/auth/google">
           {t("via", { provider: "Google" })}

@@ -372,5 +372,7 @@
   "log_suspend_customer": "Suspended customer",
   "log_restore_customer": "Restored customer",
   "log_remove_deal": "Removed deal",
-  "log_save_settings": "Changed rules"
+  "log_save_settings": "Changed rules",
+  "testCode": "This is the test version, so your code is filled in for you.",
+  "test_only": "On the test version, use the email you were invited with or an address ending in @yakala.test."
 }

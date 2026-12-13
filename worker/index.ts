@@ -1,6 +1,7 @@
 import { check, market, execute } from "./store";
 import { billing, webhook, type Config } from "./billing";
 import { auth, identity, tidy } from "./auth";
+import { visitor } from "./gate";
 import { expire } from "./reservations";
 import { deliver, remind, tidyNotices } from "./notices";
 async function photo(env: Config, key: string) {
@@ -14,13 +15,13 @@ async function photo(env: Config, key: string) {
     },
   });
 }
-async function handle(req: Request, env: Config) {
+async function handle(req: Request, env: Config, guest: string | null) {
   const { origin, pathname } = new URL(req.url);
   if (req.method === "GET") {
     if (pathname.startsWith("/api/photo/"))
       return photo(env, pathname.slice(11));
     check(pathname.startsWith("/api/auth/google"), 405);
-    return auth(env, req, pathname.slice(10), null);
+    return auth(env, req, pathname.slice(10), null, guest);
   }
   check(req.method === "POST", 405);
   if (pathname === "/api/stripe/webhook") return webhook(env, req);
@@ -36,7 +37,7 @@ async function handle(req: Request, env: Config) {
   const body = await req.json<any>().catch(() => null);
   check(body && typeof body === "object");
   if (pathname.startsWith("/api/auth/"))
-    return auth(env, req, pathname.slice(10), body);
+    return auth(env, req, pathname.slice(10), body, guest);
   check(pathname.startsWith("/api/private/"), 404);
   const action = pathname.slice("/api/private/".length),
     uid = await identity(env, req);
@@ -60,9 +61,14 @@ const acts = new Set([
 export default {
   async fetch(req: Request, env: Config, ctx?: ExecutionContext) {
     try {
-      const data = await handle(req, env);
-      if (acts.has(new URL(req.url).pathname.slice(13)))
-        ctx?.waitUntil(deliver(env));
+      const { pathname } = new URL(req.url);
+      const guest = env.TEST_SITE ? await visitor(env, req) : null;
+      if (env.TEST_SITE && !guest)
+        return new Response("This test site is private.", { status: 403 });
+      if (env.TEST_SITE && !pathname.startsWith("/api/"))
+        return env.ASSETS!.fetch(req);
+      const data = await handle(req, env, guest);
+      if (acts.has(pathname.slice(13))) ctx?.waitUntil(deliver(env));
       return data instanceof Response
         ? data
         : Response.json(data, {

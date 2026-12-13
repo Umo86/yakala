@@ -3,6 +3,11 @@ import { check, trial } from "./store";
 export type Config = {
   DB: D1Database;
   MEDIA: R2Bucket;
+  ASSETS?: Fetcher;
+  // The private test site only. See gate.ts.
+  TEST_SITE?: string;
+  TEAM_DOMAIN?: string;
+  POLICY_AUD?: string;
   EMAIL?: SendEmail;
   EMAIL_FROM?: string;
   APP_SECRET?: string;

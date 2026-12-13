@@ -1,0 +1,31 @@
+{
+  // The private test site. Everything goes through the Worker, which refuses
+  // anyone Cloudflare Access has not let in. See worker/gate.ts.
+  "name": "yakala-claude",
+  "account_id": "a4db07e4284155d058c3abbab6e0424a",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+  },
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "yakala-claude",
+      "database_id": "742562a5-09fd-4d74-8feb-83bf3b2ab915",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "yakala-claude-media" }],
+  "vars": {
+    "TEST_SITE": "1",
+    "TEAM_DOMAIN": "",
+    "POLICY_AUD": "",
+    "STRIPE_PRICE": "price_1Um1muRpfc7S9gNw1O1XOK83",
+  },
+}

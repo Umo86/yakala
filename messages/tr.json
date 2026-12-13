@@ -372,5 +372,7 @@
   "log_suspend_customer": "Müşteri askıya alındı",
   "log_restore_customer": "Müşteri yeniden etkinleştirildi",
   "log_remove_deal": "Fırsat kaldırıldı",
-  "log_save_settings": "Kurallar değiştirildi"
+  "log_save_settings": "Kurallar değiştirildi",
+  "testCode": "Bu test sürümü olduğu için kodunuz otomatik dolduruldu.",
+  "test_only": "Test sürümünde davet edildiğiniz e-postayı veya @yakala.test ile biten bir adresi kullanın."
 }

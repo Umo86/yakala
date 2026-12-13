@@ -1,4 +1,5 @@
-// Prints SQL that fills a LOCAL database with the sample shops and deals.
+// Prints SQL that fills a local or private test database with sample shops and deals.
+// Add a number of days to make the deals last longer: node scripts/seed.mjs 14
 // It also creates owner@, staff@ and admin@yakala.test. The first two work in every shop.
 import { readFileSync } from "node:fs";
 const words = JSON.parse(readFileSync("messages/en.json", "utf8"));
@@ -81,6 +82,7 @@ const text = (v) =>
   "'" +
   (typeof v === "string" ? v : JSON.stringify(v)).replaceAll("'", "''") +
   "'";
+const days = Number(process.argv[2]) || 0;
 const now = Date.now(),
   HOUR = 3600000,
   out = [];
@@ -104,7 +106,7 @@ out.push(
 );
 deals.forEach(([key, shop, price, original, stock, hours], i) => {
   const starts = new Date(now - HOUR).toISOString(),
-    ends = now + hours * HOUR;
+    ends = now + (days * 24 || hours) * HOUR;
   const details = {
     title: words[key],
     price,
