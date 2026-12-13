@@ -1643,3 +1643,176 @@ button:disabled {
   border-radius: 24px;
   padding: 0 20px;
 }
+.flags {
+  display: flex;
+}
+.flags button {
+  min-width: 40px;
+}
+.flags svg {
+  width: 27px;
+  height: 18px;
+  border-radius: 3px;
+  opacity: 0.5;
+}
+.flags button:hover svg {
+  opacity: 1;
+}
+.flags [aria-pressed="true"] svg {
+  opacity: 1;
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.feature + .feature {
+  border-top: 1px solid var(--line);
+}
+.feature p {
+  margin-bottom: 14px;
+}
+.shop .switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.business .switch input {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--green);
+}
+.extra {
+  padding: 4px 16px 12px;
+  margin: 12px 0;
+  background: #f4f8f5;
+  border-radius: 14px;
+}
+.extras small {
+  margin: 0;
+}
+.templates .pastRow {
+  padding: 12px 0;
+  flex-wrap: wrap;
+}
+.templates .pastRow .row {
+  margin: 0 0 0 auto;
+}
+.business .period {
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+.business .period[aria-pressed="true"] {
+  background: #e3f4e9;
+  border-color: var(--green);
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.figures div {
+  padding: 14px 16px;
+  background: #f4f8f5;
+  border-radius: 14px;
+}
+.figures dt {
+  color: #55645c;
+  font-size: 14px;
+}
+.figures dd {
+  font-size: 26px;
+  font-weight: 800;
+}
+.shop h3 {
+  margin: 22px 0 8px;
+  font-weight: 750;
+}
+.best li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.best span:first-child,
+.person span:first-child {
+  overflow-wrap: anywhere;
+}
+.best span:last-child {
+  white-space: nowrap;
+  color: #55645c;
+}
+.hours {
+  display: flex;
+  gap: 3px;
+  height: 120px;
+  margin: 0 0 34px;
+}
+.hours div {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: end;
+  background: #f4f8f5;
+  border-radius: 4px;
+}
+.hours i {
+  width: 100%;
+  background: var(--green);
+  border-radius: 4px;
+}
+.hours span {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  font-size: 12px;
+  padding-top: 4px;
+}
+.invitation {
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  background: #e0f2e8;
+  color: #12482f;
+  border-radius: 14px;
+}
+.invitation .row {
+  margin-top: 8px;
+}
+@media (max-width: 720px) {
+  /* A button that grows under a finger can push the header onto a new line. */
+  .primary,
+  .primary:hover {
+    padding: 0 14px;
+  }
+  header .tools {
+    gap: 4px;
+    margin-left: auto;
+  }
+  header .flags button {
+    min-width: 34px;
+  }
+  header .tools .primary {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 374px) {
+  header .logo {
+    font-size: 21px;
+  }
+  header .logo img {
+    width: 28px;
+  }
+  header .tools .primary,
+  header .tools .primary:hover {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  /* One flag, for the other language, is enough on the smallest phones. */
+  header .flags [aria-pressed="true"] {
+    display: none;
+  }
+}

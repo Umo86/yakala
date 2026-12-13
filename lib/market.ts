@@ -21,6 +21,7 @@ export type Shop = {
   free_until?: number;
   followers?: number;
   tell?: boolean;
+  features?: string[];
 };
 export const centres = [
   { lat: 51.577, lng: -0.098 },
@@ -160,6 +161,7 @@ export function convert(d: any, s: Shop): Deal {
     hours: s.hours,
     price: d.price / 100,
     old: d.original / 100,
+    base: (d.base ?? d.price) / 100,
     offer: d.stock === null,
     stock: d.stock ?? 0,
     discount: Math.round(100 - (100 * d.price) / d.original),

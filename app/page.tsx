@@ -2,7 +2,6 @@
 import { useState, useEffect, useRef } from "react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import {
-  Globe,
   MapPin,
   ChevronDown,
   Heart,
@@ -22,6 +21,7 @@ import {
 import en from "../messages/en.json";
 import tr from "../messages/tr.json";
 import { areas, catalog, Deal } from "../lib/catalog";
+import { Flag } from "./flag";
 import { Account, useAccount } from "./account";
 import Business from "./business";
 import { db, problem } from "./account";
@@ -43,6 +43,7 @@ import { Banner, Vendors, Storefront, directory } from "./vendors";
 import Dashboard from "./dashboard";
 import Admin from "./admin";
 import Inbox from "./inbox";
+import { Invitations } from "./tools";
 import { Bell } from "lucide-react";
 export default function Page() {
   const [lang, L] = useState("en");
@@ -147,6 +148,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     [position, positionSet] = useState<Point | null>(null),
     [label, setLabel] = useState(""),
     [now, setNow] = useState(0),
+    [loaded, setLoaded] = useState(!db),
     [failed, fail] = useState(false);
   async function refresh() {
     try {
@@ -155,12 +157,18 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     } catch {
       fail(true);
     }
+    setLoaded(true);
   }
   useEffect(() => {
     refresh();
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 15000);
-    return () => clearInterval(timer);
+    // Prices can fall, and scheduled deals appear, while the page is open.
+    const update = setInterval(() => document.hidden || refresh(), 60000);
+    return () => {
+      clearInterval(timer);
+      clearInterval(update);
+    };
   }, [account.uid]);
   useEffect(() => {
     const fresh = items.find((d) => d.id === detail.id);
@@ -281,6 +289,12 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           {miles(d)} mi
         </div>
         <h2>{d.title || t(d.key)}</h2>
+        {(d.bag || d.drop) && (
+          <div className="row extras">
+            {d.bag && <small>{t("bag")}</small>}
+            {d.drop && <small>{t("dropping")}</small>}
+          </div>
+        )}
         <div className="row muted">
           <Clock3 size={15} />
           {(!d.starts || (d.today && !!d.stock)) &&
@@ -340,10 +354,23 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     </nav>
   );
   const language = (
-    <button aria-label={t("language")} onClick={change}>
-      <Globe />
-      {lang.toUpperCase()}
-    </button>
+    <div className="flags">
+      {["en", "tr"].map((code) =>
+        code === lang ? (
+          <button
+            key={code}
+            aria-label={code === "tr" ? "Türkçe" : "English"}
+            aria-pressed="true"
+          >
+            <Flag code={code} />
+          </button>
+        ) : (
+          <button key={code} aria-label={t("language")} onClick={change}>
+            <Flag code={code} />
+          </button>
+        ),
+      )}
+    </div>
   );
   return (
     <>
@@ -386,6 +413,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
         </div>
       </header>
       <main className="wrap">
+        {db && account.invites.length > 0 && (
+          <Invitations invites={account.invites} done={account.reload} />
+        )}
         {role === "post" ? (
           <Post
             key={account.uid}
@@ -414,6 +444,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 if (n.data.deal) location.hash = "deal/" + n.data.deal;
                 else if (/^(shop_approved|removed)$/.test(n.kind)) R("post");
                 else if (n.kind === "shop_rejected") R("apply");
+                else if (n.kind === "invited") go("discover");
                 else go("book");
               }}
             />
@@ -633,13 +664,15 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               <div className="empty">
                 <p>
                   {t(
-                    shopRoute
-                      ? "shopGone"
-                      : view === "book"
-                        ? "nobook"
-                        : view === "saved" && !favorites.length
-                          ? "nosave"
-                          : "none",
+                    !loaded
+                      ? "busy"
+                      : shopRoute
+                        ? "shopGone"
+                        : view === "book"
+                          ? "nobook"
+                          : view === "saved" && !favorites.length
+                            ? "nosave"
+                            : "none",
                   )}
                 </p>
                 <button
@@ -739,6 +772,8 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 </button>
               )}
               <div className="detailText">
+                {detail.bag && <p>{t("bagNote")}</p>}
+                {detail.drop && <p>{t("dropNote")}</p>}
                 <p>{detail.description}</p>
                 <strong>{detail.address}</strong>
                 <p>

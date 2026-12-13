@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Plus, Settings2 } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { categories } from "../lib/business";
 import { Deal } from "../lib/catalog";
 import { EditShop } from "./vendors";
 import { db, problem } from "./account";
 import Counter from "./counter";
+import { Features, Sales, Staff, Templates } from "./tools";
+import { useMoment } from "./reservations";
 import {
   shops,
   Shop,
@@ -38,6 +40,10 @@ export default function Post({
     [end, H] = useState(""),
     [err, F] = useState(false),
     [loading, B] = useState(true),
+    [draft, setDraft] = useState<Deal | null>(null),
+    [kept, setKept] = useState(0),
+    [keptNote, setKeptNote] = useState({ id: "", text: "" }),
+    moment = useMoment(),
     t = useTranslations();
   useEffect(() => {
     let live = true;
@@ -120,7 +126,10 @@ export default function Post({
                 <button
                   disabled={shop.enabled === false}
                   className="primary"
-                  onClick={() => E(null)}
+                  onClick={() => {
+                    setDraft(null);
+                    E(null);
+                  }}
                 >
                   <Plus />
                   {t("post")}
@@ -138,37 +147,44 @@ export default function Post({
                   {t("shopSuspended")} {shop.suspended}
                 </p>
               )}
+              {db && shop.features?.includes("templates") && (
+                <Templates
+                  key={"templates-" + shop.id}
+                  shop={shop}
+                  count={kept}
+                  posted={reload}
+                  adapt={(r) => {
+                    const now = Date.now();
+                    setDraft(
+                      convert(
+                        {
+                          ...r,
+                          starts: new Date(now).toISOString(),
+                          ends: new Date(now + r.length * 60000).toISOString(),
+                        },
+                        shop,
+                      ),
+                    );
+                    E(null);
+                  }}
+                />
+              )}
               {db && shop.role === "owner" && (
-                <details className="profileEditor">
-                  <summary>
-                    <Settings2 />
-                    {t("features")}
-                  </summary>
-                  <div className="shop">
-                    <label className="switch">
-                      <input
-                        type="checkbox"
-                        checked={!!shop.tell}
-                        onChange={async (e) => {
-                          const on = e.target.checked;
-                          const { error } = await db!.rpc("tell_followers", {
-                            shop: shop.id,
-                            on,
-                          });
-                          if (error) return F(true);
-                          S(
-                            stores.map((x) =>
-                              x.id === shop.id ? { ...x, tell: on } : x,
-                            ),
-                          );
-                        }}
-                      />
-                      {t("tellFollowers")}
-                    </label>
-                    <p>{t("tellHint")}</p>
-                    <p>{t("followerCount", { n: shop.followers || 0 })}</p>
-                  </div>
-                </details>
+                <>
+                  <Sales key={"sales-" + shop.id} shop={shop} />
+                  <Staff key={"staff-" + shop.id} shop={shop} />
+                  <Features
+                    key={"features-" + shop.id}
+                    shop={shop}
+                    change={(more) =>
+                      S((list) =>
+                        list.map((x) =>
+                          x.id === shop.id ? { ...x, ...more } : x,
+                        ),
+                      )
+                    }
+                  />
+                </>
               )}
               {(!db || shop.role === "owner") && (
                 <EditShop
@@ -204,7 +220,16 @@ export default function Post({
                   )}
                   {!shop.customer && !shop.trial_end && <p>{t("intro")}</p>}
                   {!shop.customer && !!shop.trial_end ? (
-                    <p>{t("endedPlan")}</p>
+                    <p>
+                      {shop.enabled
+                        ? t("trialTo", {
+                            date: new Date(shop.trial_end!).toLocaleDateString(
+                              "en-GB",
+                              { timeZone: "Europe/London" },
+                            ),
+                          })
+                        : t("endedPlan")}
+                    </p>
                   ) : (
                     <button
                       className="wide"
@@ -232,6 +257,13 @@ export default function Post({
                         {d.time} · £{d.price.toFixed(2)} ·{" "}
                         {d.offer ? t("offers") : t("left", { n: d.stock })}
                       </p>
+                      {d.opens! > Date.now() && (
+                        <p>
+                          <span className="badge pending">
+                            {t("opensAt", { time: moment(d.opens!) })}
+                          </span>
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="row">
@@ -239,10 +271,30 @@ export default function Post({
                     <button className="primary" onClick={() => E(d)}>
                       {t("edit")}
                     </button>
+                    {shop.features?.includes("templates") && (
+                      <button
+                        onClick={async () => {
+                          const { error } = await db!.rpc("save_template", {
+                            shop: shop.id,
+                            target: d.id,
+                          });
+                          setKeptNote({
+                            id: String(d.id),
+                            text: error ? problem(error) : "save_template_ok",
+                          });
+                          setKept(kept + 1);
+                        }}
+                      >
+                        {t("saveTemplate")}
+                      </button>
+                    )}
                     <button className="danger" onClick={() => finish(d)}>
                       {t(end === d.id ? "confirmEnd" : "finish")}
                     </button>
                   </div>
+                  {keptNote.id === d.id && (
+                    <p role="status">{t(keptNote.text)}</p>
+                  )}
                 </article>
               ))}
             </>
@@ -250,6 +302,7 @@ export default function Post({
             <Editor
               shop={shop}
               current={edit}
+              draft={draft}
               cancel={() => E(undefined)}
               done={async () => {
                 await reload();
@@ -264,16 +317,26 @@ export default function Post({
 }
 function Editor({
   shop,
-  current: d,
+  current,
+  draft,
   cancel,
   done,
 }: {
   shop: Shop;
   current: Deal | null;
+  draft: Deal | null;
   cancel: () => void;
   done: () => Promise<void>;
 }) {
+  // A template fills in the form, but is posted as a new deal.
+  const d = current || draft;
+  const can = (name: string, had?: unknown) =>
+    !!had || !!shop.features?.includes(name);
+  const waiting = !!current && current.opens! > Date.now();
   const t = useTranslations(),
+    [bag, setBag] = useState(!!d?.bag),
+    [drop, setDrop] = useState(!!d?.drop),
+    [later, setLater] = useState(waiting),
     [photo, P] = useState(d?.photo || (!db ? "/0.webp" : "")),
     [busy, B] = useState(false),
     [error, F] = useState(""),
@@ -329,24 +392,33 @@ function Editor({
         best_before: v("best_before") || null,
         photo,
         ...coords,
+        bag: !offer && bag,
+        drop:
+          !offer && drop
+            ? { floor: Math.round(+v("floor") * 100), hours: +v("hours") }
+            : null,
       };
+      if (details.drop && details.drop.floor >= price) throw Error("badFloor");
       if (db) {
         const { error } = await db.rpc("publish_deal", {
           shop: shop.id,
           details,
-          target: d?.id || null,
-          seen: d?.stock,
+          target: current?.id || null,
+          seen: current?.stock,
+          opens: later ? instant(v("opens")) : null,
         });
         if (error) throw error;
       } else
         putDemo([
-          convert({ ...details, id: d?.id || crypto.randomUUID() }, shop),
-          ...getDemo().filter((r) => r.id !== d?.id),
+          convert({ ...details, id: current?.id || crypto.randomUUID() }, shop),
+          ...getDemo().filter((r) => r.id !== current?.id),
         ]);
       await done();
     } catch (e: any) {
       F(
-        ["locError", "imageError", "invalidDeal"].includes(e.message)
+        ["locError", "imageError", "invalidDeal", "badFloor"].includes(
+          e.message,
+        )
           ? e.message
           : problem(e),
       );
@@ -371,7 +443,7 @@ function Editor({
         <label>
           {t("dealType")}
           <select
-            disabled={!!d}
+            disabled={!!current}
             value={offer ? "offer" : "stock"}
             onChange={(e) => O(e.target.value === "offer")}
           >
@@ -450,7 +522,7 @@ function Editor({
                 max="10000"
                 required
                 step=".01"
-                defaultValue={i ? d?.price : d?.old}
+                defaultValue={i ? (d?.base ?? d?.price) : d?.old}
               />
             </label>
           ))}
@@ -479,6 +551,86 @@ function Editor({
                 defaultValue={d?.minutes || 60}
               />
             </label>
+          </div>
+        )}
+        {!offer && can("bags", current?.bag) && (
+          <div className="extra">
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={bag}
+                onChange={(e) => setBag(e.target.checked)}
+              />
+              {t("f_bags")}
+            </label>
+            {bag && <p>{t("bagHint")}</p>}
+          </div>
+        )}
+        {!offer && can("drops", current?.drop) && (
+          <div className="extra">
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={drop}
+                onChange={(e) => setDrop(e.target.checked)}
+              />
+              {t("f_drops")}
+            </label>
+            {drop && (
+              <>
+                <div className="pair">
+                  <label>
+                    {t("floor")}
+                    <input
+                      name="floor"
+                      type="number"
+                      min=".01"
+                      max="10000"
+                      step=".01"
+                      required
+                      defaultValue={d?.drop ? d.drop.floor / 100 : ""}
+                    />
+                  </label>
+                  <label>
+                    {t("dropHours")}
+                    <input
+                      name="hours"
+                      type="number"
+                      min="1"
+                      max="12"
+                      required
+                      defaultValue={d?.drop?.hours || 2}
+                    />
+                  </label>
+                </div>
+                <p>{t("dropHint")}</p>
+              </>
+            )}
+          </div>
+        )}
+        {(current ? waiting : can("schedule")) && (
+          <div className="extra">
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={later}
+                onChange={(e) => setLater(e.target.checked)}
+              />
+              {t("publishLater")}
+            </label>
+            {later && (
+              <label>
+                {t("publishAt")}
+                <input
+                  name="opens"
+                  type="datetime-local"
+                  required
+                  defaultValue={london(
+                    new Date(waiting ? current!.opens! : Date.now() + 3600000),
+                  )}
+                />
+              </label>
+            )}
           </div>
         )}
         <p>{t("dateNote")}</p>
@@ -557,7 +709,15 @@ function Editor({
         {error && <p role="alert">{t(error)}</p>}
         <div className="row">
           <button className="primary">
-            {t(busy ? "busy" : d ? "update" : "publish")}
+            {t(
+              busy
+                ? "busy"
+                : current
+                  ? "update"
+                  : later
+                    ? "schedule"
+                    : "publish",
+            )}
           </button>
           <button type="button" onClick={cancel}>
             {t("cancel")}

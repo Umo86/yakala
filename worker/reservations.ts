@@ -1,5 +1,6 @@
 import type { Config } from "./billing";
 import { check, londonDay } from "./store";
+import { priceAt } from "../lib/features";
 import { pick, random, same, sign } from "./secure";
 const HOUR = 3600000,
   GRACE = 5 * 60000;
@@ -32,20 +33,28 @@ export async function reserve(env: Config, uid: string, body: any) {
   );
   await expire(env, now);
   const key = crypto.randomUUID();
+  // The price may be falling, so fix today's price for this customer now.
+  const deal = await bind(
+    env,
+    "SELECT details FROM deals WHERE id=?",
+    target,
+  ).first<{ details: string }>();
+  check(deal, 409, "sold_out");
   // One statement checks every rule and takes the stock, so two customers
   // can never be given the same last item.
   const made = await bind(
     env,
     `INSERT INTO reservations(id,deal,business,customer,quantity,price,title,created,starts,expires,code,nonce)
-     SELECT ?,d.id,d.business,p.id,?,json_extract(d.details,'$.price'),json_extract(d.details,'$.title'),?,
+     SELECT ?,d.id,d.business,p.id,?,?,json_extract(d.details,'$.title'),?,
       MAX(?,unixepoch(json_extract(d.details,'$.starts'))*1000),
       MIN(d.ends,MAX(?,unixepoch(json_extract(d.details,'$.starts'))*1000)+json_extract(d.details,'$.minutes')*60000),?,?
      FROM deals d JOIN active_shops b ON b.id=d.business JOIN profiles p ON p.id=? JOIN settings s
-     WHERE d.id=? AND d.ended=0 AND d.ends>? AND d.stock>=? AND p.banned_until<=?
+     WHERE d.id=? AND d.ended=0 AND d.ends>? AND d.opens<=? AND d.details=? AND d.stock>=? AND p.banned_until<=?
       AND (SELECT count(*) FROM reservations WHERE customer=p.id AND status='reserved')<s.max_open
       AND (SELECT count(*) FROM reservations WHERE customer=p.id AND created>?)<10`,
     key,
     quantity,
+    priceAt(JSON.parse(deal.details), now),
     now,
     now,
     now,
@@ -54,6 +63,8 @@ export async function reserve(env: Config, uid: string, body: any) {
     uid,
     target,
     now,
+    now,
+    deal.details,
     quantity,
     now,
     now - HOUR,

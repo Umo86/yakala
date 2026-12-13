@@ -168,7 +168,7 @@ export async function notices(
       // Nothing is saved when it is already back, so the customer can just reserve.
       const saved = await bind(
         env,
-        "INSERT INTO waits SELECT ?,id FROM deals WHERE id=? AND ended=0 AND ends>? AND stock=0 AND (SELECT count(*) FROM waits WHERE profile=?)<50 ON CONFLICT DO UPDATE SET deal=excluded.deal",
+        "INSERT INTO waits SELECT ?,id FROM deals WHERE id=? AND ended=0 AND ends>? AND opens<=unixepoch()*1000 AND stock=0 AND (SELECT count(*) FROM waits WHERE profile=?)<50 ON CONFLICT DO UPDATE SET deal=excluded.deal",
         uid,
         target,
         now,

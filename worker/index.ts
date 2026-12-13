@@ -3,6 +3,7 @@ import { billing, webhook, type Config } from "./billing";
 import { auth, identity, tidy } from "./auth";
 import { visitor } from "./gate";
 import { expire } from "./reservations";
+import { open } from "./tools";
 import { deliver, remind, tidyNotices } from "./notices";
 async function photo(env: Config, key: string) {
   const file = /^[0-9a-f-]{36}$/.test(key) ? await env.MEDIA.get(key) : null;
@@ -53,6 +54,8 @@ const acts = new Set([
   "no_show",
   "shop_cancel",
   "publish_deal",
+  "post_template",
+  "invite_staff",
   "review_business",
   "admin_waive_strike",
   "admin_suspend_customer",
@@ -83,6 +86,7 @@ export default {
   async scheduled(_: ScheduledController, env: Config) {
     const now = Date.now();
     await expire(env, now);
+    await open(env, now);
     await remind(env, now);
     await deliver(env);
     if (new Date(now).getUTCMinutes() === 0) {

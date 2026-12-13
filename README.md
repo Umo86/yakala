@@ -66,3 +66,15 @@ Applications, review, marketplace filters, postcode search, mapping, listing man
 On Explore, select a featured shop or nearby shop. All shops searches the current feed by business name and address. Each #shop/ link shows the shop’s available listings across both deal types, independent of feed filters. Shops without a listing in the active feed do not appear. The first nearby shop is featured by default.
 
 In Sign in → Manage deals → Shop profile, owners can change public hours, a description and an optional public phone number. Approved names, addresses, categories and logos come from the application. The application phone stays private. Only owners can update a real profile. In the demo, edits and new listings stay in the current tab, so shared links to sample shops show default details on another device.
+
+## Optional business tools
+
+Owners switch these on under Manage deals → Optional features; each is off by default and enforced by the Worker (worker/tools.ts).
+
+- Templates: save a deal and repost it. Deals with a use-by or best-before date always ask for new dates.
+- Scheduled deals: hidden until the chosen time; the every-minute job then tells followers.
+- Surprise bag and automatic price drops: the price falls in four steps to the owner's lowest price (lib/features.ts). A reservation keeps the price at which it was made.
+
+Sales figures, the CSV download, staff invitations and removal are always available to owners, never to staff. The export contains no customer details.
+
+Connected browser tests need fresh sample data and allow five sign-in codes per address per hour. Run them with SERVER_LOG and TEST_URL set and --workers=1.

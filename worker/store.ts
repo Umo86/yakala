@@ -3,6 +3,8 @@ import type { Config } from "./billing";
 import { cancel, counter, mine, reserve, scan, settle } from "./reservations";
 import { announce, notices } from "./notices";
 import { admin } from "./admin";
+import { tools } from "./tools";
+import { priceAt } from "../lib/features";
 export function check(
   ok: unknown,
   status = 400,
@@ -14,7 +16,8 @@ const text = (x: unknown, max = 350, min = 1) =>
   typeof x === "string" && x.trim().length >= min && x.length <= max;
 const image = (x: string, max: number) =>
   text(x, max) && /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(x);
-const stored = /^\/api\/photo\/[0-9a-f-]{36}$/;
+// Pictures already here: uploads, and the samples shipped with the app.
+const stored = /^\/(api\/photo\/[0-9a-f-]{36}|[0-5]\.webp)$/;
 /** Moves a new picture into R2 and returns its address. Kept pictures pass through. */
 async function keep(env: Config, value: any, max: number, current?: string) {
   if (value === null || value === current || stored.test(value)) return value;
@@ -99,7 +102,18 @@ function listing(d: any) {
     photo,
     lat,
     lng,
+    bag = false,
+    drop = null,
   } = d;
+  check(
+    typeof bag === "boolean" &&
+      !(bag && stock === null) &&
+      (drop === null ||
+        (drop &&
+          stock !== null &&
+          integer(drop.floor, price - 1) &&
+          integer(drop.hours, 12))),
+  );
   check(
     text(title, 150, 2) &&
       integer(original, 1000000) &&
@@ -157,14 +171,55 @@ function listing(d: any) {
     photo,
     lat,
     lng,
+    bag,
+    drop: drop && { floor: drop.floor, hours: drop.hours },
   });
 }
+/** Saves a new deal. A later "opens" keeps it hidden until then. */
+export async function insertDeal(
+  env: Config,
+  uid: string,
+  shop: string,
+  details: any,
+  opens: number,
+) {
+  const q = (sql: string, ...params: any[]) =>
+    env.DB.prepare(sql).bind(...params);
+  const now = Date.now(),
+    data = listing(details),
+    id = crypto.randomUUID();
+  const recent = await q(
+    "SELECT count(*) AS n FROM deals WHERE business=? AND created>?",
+    shop,
+    now - 3600000,
+  ).first<{ n: number }>();
+  check(recent!.n < 40, 429, "slow_down");
+  const r = await q(
+    "INSERT INTO deals(id,business,details,ends,stock,created,opens,announced) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (" +
+      ACCESS +
+      ")",
+    id,
+    shop,
+    data,
+    Date.parse(details.ends),
+    details.stock,
+    now,
+    opens,
+    opens ? 0 : 1,
+    uid,
+    shop,
+  ).run();
+  check(r.meta.changes, 403);
+  if (!opens) await announce(env, id, shop, JSON.parse(data));
+}
+const ACCESS =
+  "SELECT 1 FROM memberships m JOIN active_shops b ON b.id=m.business WHERE m.profile=? AND m.business=?";
 export async function market(db: D1Database) {
   const { results } = await db
     .prepare(
-      "SELECT d.id,d.business,d.details,d.stock,b.featured,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? ORDER BY d.stock=0,d.ends LIMIT 200",
+      "SELECT d.id,d.business,d.details,d.stock,b.featured,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? AND d.opens<=? ORDER BY d.stock=0,d.ends LIMIT 200",
     )
-    .bind(Date.now())
+    .bind(Date.now(), Date.now())
     .all<any>();
   return results.map(present);
 }
@@ -180,9 +235,13 @@ function present(r: any) {
     category,
     pic,
   } = JSON.parse(r.store);
+  const details = JSON.parse(r.details);
   return {
     deal: {
-      ...JSON.parse(r.details),
+      ...details,
+      base: details.price,
+      price: priceAt(details, Date.now()),
+      opens: r.opens,
       stock: r.stock,
       id: r.id,
       business_id: r.business,
@@ -230,6 +289,12 @@ export async function execute(
           "SELECT count(*) AS n FROM notices WHERE profile=? AND seen=0",
           uid,
         ).first<{ n: number }>())!.n,
+        invites: (
+          await q(
+            "SELECT i.id,json_extract(a.details,'$.name') AS shop FROM invites i JOIN applications a ON a.id=i.business WHERE i.email=?",
+            user.email,
+          ).all()
+        ).results,
         assigned: [
           "customer",
           ...(user.is_admin ? ["admin"] : []),
@@ -261,7 +326,7 @@ export async function execute(
       check(text(shop));
       return (
         await q(
-          "SELECT d.id,d.business,d.details,d.stock,a.details AS store FROM deals d JOIN applications a ON a.id=d.business JOIN memberships m ON m.business=d.business WHERE m.profile=? AND d.business=? AND d.ended=0 AND d.ends>? ORDER BY d.ends LIMIT 200",
+          "SELECT d.id,d.business,d.details,d.stock,d.opens,a.details AS store FROM deals d JOIN applications a ON a.id=d.business JOIN memberships m ON m.business=d.business WHERE m.profile=? AND d.business=? AND d.ended=0 AND d.ends>? ORDER BY d.ends LIMIT 200",
           uid,
           shop,
           Date.now(),
@@ -364,7 +429,7 @@ export async function execute(
     case "my_shops":
       return (
         await q(
-          "SELECT b.id,a.details,b.trial_end,b.subscription,b.suspended,b.suspend_reason,b.free_until,b.tell_followers,(SELECT count(*) FROM follows WHERE business=b.id) AS followers,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
+          "SELECT b.id,a.details,b.trial_end,b.subscription,b.suspended,b.suspend_reason,b.free_until,b.tell_followers,b.features,(SELECT count(*) FROM follows WHERE business=b.id) AS followers,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
           uid,
         ).all<any>()
       ).results.map((r) => ({
@@ -375,6 +440,7 @@ export async function execute(
         free_until: r.free_until,
         followers: r.followers,
         tell: !!r.tell_followers,
+        features: JSON.parse(r.features),
         role: r.role,
         ...(r.role === "owner"
           ? { trial_end: r.trial_end, customer: !!r.subscription }
@@ -383,18 +449,33 @@ export async function execute(
     case "publish_deal": {
       check(details && text(shop) && (!target || text(target)));
       listing(details);
-      const access =
-        "SELECT 1 FROM memberships m JOIN active_shops b ON b.id=m.business WHERE m.profile=? AND m.business=?";
-      check(await q(access, uid, shop).first(), 403);
+      check(await q(ACCESS, uid, shop).first(), 403);
       const now = Date.now(),
-        ends = Date.parse(details.ends);
+        ends = Date.parse(details.ends),
+        opens = body.opens ? Date.parse(body.opens) : 0;
+      check(
+        !opens || (opens > now && opens < ends && opens < now + 31 * 86400000),
+        400,
+        "bad_opens",
+      );
+      const on = JSON.parse(
+        (await q("SELECT features FROM businesses WHERE id=?", shop).first(
+          "features",
+        ))!,
+      );
+      // A deal keeps the extras it already has after one is switched off.
+      const may = (name: string, had: unknown) =>
+        check(had || on.includes(name), 403, "feature_off");
       if (target) {
         const old = await q(
-          "SELECT json_extract(details,'$.photo') AS photo,stock FROM deals WHERE id=? AND business=?",
+          "SELECT json_extract(details,'$.photo') AS photo,json_extract(details,'$.bag') AS bag,json_extract(details,'$.drop.floor') AS floor,stock,opens FROM deals WHERE id=? AND business=?",
           target,
           shop,
         ).first<any>();
         check(old && (old.stock === null) === (details.stock === null), 403);
+        if (details.bag) may("bags", old.bag);
+        if (details.drop) may("drops", old.floor);
+        const waiting = old.opens > now;
         // Apply the change staff made, so reservations since the form opened still count.
         const change = details.stock === null ? 0 : details.stock - body.seen;
         check(Number.isInteger(change));
@@ -403,9 +484,10 @@ export async function execute(
           photo: await keep(env, details.photo, 400000, old.photo),
         });
         const r = await q(
-          "UPDATE deals SET details=?,ends=?,stock=stock+? WHERE id=? AND business=? AND ended=0 AND ends>? AND (stock IS NULL OR stock+?>=0)",
+          "UPDATE deals SET details=?,ends=?,opens=?,stock=stock+? WHERE id=? AND business=? AND ended=0 AND ends>? AND (stock IS NULL OR stock+?>=0)",
           data,
           ends,
+          waiting ? opens : old.opens,
           change,
           target,
           shop,
@@ -415,33 +497,17 @@ export async function execute(
         check(r.meta.changes, 409, "stock_changed");
         return true;
       }
-      const recent = await q(
-        "SELECT count(*) AS n FROM deals WHERE business=? AND created>?",
-        shop,
-        now - 3600000,
-      ).first<{ n: number }>();
-      check(recent!.n < 40, 429, "slow_down");
       check(details.photo, 400, "bad_photo");
-      const data = listing({
-        ...details,
-        photo: await keep(env, details.photo, 400000),
-      });
-      const id = crypto.randomUUID();
-      const r = await q(
-        "INSERT INTO deals(id,business,details,ends,stock,created) SELECT ?,?,?,?,?,? WHERE EXISTS (" +
-          access +
-          ")",
-        id,
-        shop,
-        data,
-        ends,
-        details.stock,
-        now,
+      if (details.bag) may("bags", false);
+      if (details.drop) may("drops", false);
+      if (opens) may("schedule", false);
+      await insertDeal(
+        env,
         uid,
         shop,
-      ).run();
-      check(r.meta.changes, 403);
-      await announce(env, id, shop, JSON.parse(data));
+        { ...details, photo: await keep(env, details.photo, 400000) },
+        opens,
+      );
       return true;
     }
     case "end_deal": {
@@ -454,7 +520,9 @@ export async function execute(
       check(r.meta.changes, 403);
       return true;
     }
-    default:
-      return notices(env, uid, action, body);
+    default: {
+      const done = await tools(env, user, action, body);
+      return done === undefined ? notices(env, uid, action, body) : done;
+    }
   }
 }

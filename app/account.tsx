@@ -43,6 +43,13 @@ const problems = [
   "suspended",
   "search_limit",
   "test_only",
+  "bad_opens",
+  "feature_off",
+  "template_limit",
+  "needs_date",
+  "already_staff",
+  "staff_limit",
+  "invite_gone",
 ];
 /** The translation key that explains an error from the server. */
 export const problem = (e: any): string =>
@@ -54,6 +61,7 @@ const nobody = {
   unread: 0,
   assigned: [] as string[],
   follows: [] as string[],
+  invites: [] as { id: string; shop: string }[],
 };
 export function useAccount() {
   const [account, set] = useState(nobody);
