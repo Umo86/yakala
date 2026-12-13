@@ -37,3 +37,26 @@ self.addEventListener('fetch', event => {
     return new Response(page.body, {headers:{'Content-Type':'text/html; charset=utf-8'}});
   }));
 });
+self.addEventListener('push', event => event.waitUntil((async () => {
+  // The push itself is empty. The wording comes from Yakala, in the customer's language.
+  let list = [];
+  try {
+    const response = await fetch('/api/private/alerts', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    if(response.ok) list = await response.json();
+  } catch {}
+  if(!list.length) list = [{id:0, title:'Yakala', body:''}];
+  for(const n of list.reverse()) await self.registration.showNotification(n.title, {
+    body:n.body, tag:'yakala-' + n.id, icon:'/192.png', badge:'/192.png', data:{url: n.deal ? '/#deal/' + n.deal : '/#alerts'}
+  });
+  for(const page of await self.clients.matchAll({type:'window'})) page.postMessage('notice');
+})()));
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = event.notification.data.url;
+  event.waitUntil((async () => {
+    const [page] = await self.clients.matchAll({type:'window'});
+    if(!page) return self.clients.openWindow(url);
+    await page.focus();
+    return page.navigate(url);
+  })());
+});

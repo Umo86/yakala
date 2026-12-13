@@ -1,6 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { renew, turnOff } from "../lib/push";
 
 export const db =
   process.env.NEXT_PUBLIC_WORKER === "1"
@@ -39,11 +40,20 @@ const problems = [
   "other_shop",
   "stock_changed",
   "bad_photo",
+  "suspended",
+  "search_limit",
 ];
 /** The translation key that explains an error from the server. */
 export const problem = (e: any): string =>
   problems.includes(e?.message) ? e.message : "failed";
-const nobody = { email: "", uid: "", assigned: [] as string[] };
+const nobody = {
+  email: "",
+  uid: "",
+  lang: "",
+  unread: 0,
+  assigned: [] as string[],
+  follows: [] as string[],
+};
 export function useAccount() {
   const [account, set] = useState(nobody);
   const reload = useCallback(async () => {
@@ -60,9 +70,22 @@ export function useAccount() {
   }, []);
   useEffect(() => {
     reload();
+    const wake = () => document.hidden || reload();
+    const timer = setInterval(wake, 60000);
     window.addEventListener("online", reload);
-    return () => window.removeEventListener("online", reload);
+    document.addEventListener("visibilitychange", wake);
+    navigator.serviceWorker?.addEventListener("message", wake);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", reload);
+      document.removeEventListener("visibilitychange", wake);
+      navigator.serviceWorker?.removeEventListener("message", wake);
+    };
   }, [reload]);
+  const { uid, email } = account;
+  useEffect(() => {
+    if (uid && email) renew().catch(() => {});
+  }, [uid, email]);
   return { ...account, reload };
 }
 function SignIn({ done, failed }: { done: () => void; failed: boolean }) {
@@ -175,6 +198,8 @@ export function Account({
           <button
             className="wide"
             onClick={async () => {
+              // The next person on this phone must not get these alerts.
+              await turnOff().catch(() => {});
               await db!.rpc("auth/logout");
               leave();
             }}
@@ -220,6 +245,11 @@ function BusinessLinks({
       {(!db || email) && (
         <button className="wide primary" onClick={() => open("apply")}>
           {t("join")}
+        </button>
+      )}
+      {db && assigned.includes("admin") && (
+        <button className="wide" onClick={() => open("admin")}>
+          {t("admin")}
         </button>
       )}
       {(!db || assigned.includes("admin")) && (

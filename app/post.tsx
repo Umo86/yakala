@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, Plus, Settings2 } from "lucide-react";
 import { categories } from "../lib/business";
 import { Deal } from "../lib/catalog";
 import { EditShop } from "./vendors";
@@ -126,9 +126,56 @@ export default function Post({
                   {t("post")}
                 </button>
               </div>
-              {db && <Counter key={shop.id} shop={shop.id} changed={reload} />}
+              {db && (
+                <Counter
+                  key={"counter-" + shop.id}
+                  shop={shop.id}
+                  changed={reload}
+                />
+              )}
+              {shop.suspended && (
+                <p role="alert">
+                  {t("shopSuspended")} {shop.suspended}
+                </p>
+              )}
+              {db && shop.role === "owner" && (
+                <details className="profileEditor">
+                  <summary>
+                    <Settings2 />
+                    {t("features")}
+                  </summary>
+                  <div className="shop">
+                    <label className="switch">
+                      <input
+                        type="checkbox"
+                        checked={!!shop.tell}
+                        onChange={async (e) => {
+                          const on = e.target.checked;
+                          const { error } = await db!.rpc("tell_followers", {
+                            shop: shop.id,
+                            on,
+                          });
+                          if (error) return F(true);
+                          S(
+                            stores.map((x) =>
+                              x.id === shop.id ? { ...x, tell: on } : x,
+                            ),
+                          );
+                        }}
+                      />
+                      {t("tellFollowers")}
+                    </label>
+                    <p>{t("tellHint")}</p>
+                    <p>{t("followerCount", { n: shop.followers || 0 })}</p>
+                  </div>
+                </details>
+              )}
               {(!db || shop.role === "owner") && (
-                <EditShop key={shop.id} shop={shop} refresh={refresh} />
+                <EditShop
+                  key={"profile-" + shop.id}
+                  shop={shop}
+                  refresh={refresh}
+                />
               )}
               {shop.role === "owner" && (
                 <div className="notice">
@@ -141,6 +188,16 @@ export default function Post({
                         date: new Date(shop.trial_end!).toLocaleString(
                           "en-GB",
                           { timeZone: "Europe/London" },
+                        ),
+                      })}
+                    </p>
+                  )}
+                  {shop.free_until! > Date.now() && (
+                    <p>
+                      {t("freeTo", {
+                        date: new Date(shop.free_until!).toLocaleDateString(
+                          "en-GB",
+                          { timeZone: "UTC" },
                         ),
                       })}
                     </p>

@@ -2,6 +2,7 @@ import { check, market, execute } from "./store";
 import { billing, webhook, type Config } from "./billing";
 import { auth, identity, tidy } from "./auth";
 import { expire } from "./reservations";
+import { deliver, remind, tidyNotices } from "./notices";
 async function photo(env: Config, key: string) {
   const file = /^[0-9a-f-]{36}$/.test(key) ? await env.MEDIA.get(key) : null;
   check(file, 404);
@@ -44,10 +45,24 @@ async function handle(req: Request, env: Config) {
   if (action === "billing") return billing(env, uid, body.shop, origin);
   return execute(env, uid, action, body);
 }
+// Actions that can create a notice, so phones hear about it straight away.
+const acts = new Set([
+  "reserve",
+  "cancel_reservation",
+  "no_show",
+  "shop_cancel",
+  "publish_deal",
+  "review_business",
+  "admin_waive_strike",
+  "admin_suspend_customer",
+  "admin_remove_deal",
+]);
 export default {
-  async fetch(req: Request, env: Config) {
+  async fetch(req: Request, env: Config, ctx?: ExecutionContext) {
     try {
       const data = await handle(req, env);
+      if (acts.has(new URL(req.url).pathname.slice(13)))
+        ctx?.waitUntil(deliver(env));
       return data instanceof Response
         ? data
         : Response.json(data, {
@@ -62,6 +77,11 @@ export default {
   async scheduled(_: ScheduledController, env: Config) {
     const now = Date.now();
     await expire(env, now);
-    if (new Date(now).getUTCMinutes() === 0) await tidy(env.DB, now);
+    await remind(env, now);
+    await deliver(env);
+    if (new Date(now).getUTCMinutes() === 0) {
+      await tidy(env.DB, now);
+      await tidyNotices(env, now);
+    }
   },
 };

@@ -79,7 +79,7 @@ test("reserving takes stock and the last item is never sold twice", async () => 
   const results = await Promise.allSettled([reserve("bob"), reserve("cem")]);
   expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
   expect(stock()).toBe(0);
-  expect(await market(DB)).toHaveLength(0);
+  expect((await market(DB))[0].deal.stock).toBe(0);
   expect(await call("owner", "shop_deals", { shop })).toHaveLength(1);
 });
 test("the database itself refuses negative stock", () => {

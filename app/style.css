@@ -1477,3 +1477,169 @@ button:disabled {
   color: white;
   font-weight: 650;
 }
+
+.bell {
+  position: relative;
+  min-width: 44px;
+  justify-content: center;
+}
+.bell span {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #b3261e;
+  color: white;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 18px;
+  text-align: center;
+}
+.inbox,
+.admin {
+  max-width: 860px;
+}
+.inbox [role="alert"],
+.admin [role="alert"] {
+  color: #962c2c;
+  background: #fff0ef;
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-top: 10px;
+}
+.inbox summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-top: 14px;
+  font-weight: 650;
+}
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.switch input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--green);
+}
+.noticeRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 14px 18px;
+  text-align: left;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.noticeRow.fresh {
+  border-left: 5px solid var(--green);
+}
+.noticeRow > span {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.noticeRow > span span {
+  font-weight: 450;
+}
+.noticeRow small,
+.log small {
+  color: #596961;
+}
+.noticeRow svg {
+  flex: none;
+}
+.saveSearch {
+  margin-bottom: 14px;
+}
+.followShop {
+  max-width: 320px;
+}
+.stats strong {
+  display: block;
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+.admin h2 {
+  overflow-wrap: anywhere;
+}
+.admin .codeForm label {
+  flex: 1 1 190px;
+}
+.admin .codeForm {
+  align-items: end;
+  margin-bottom: 14px;
+}
+.admin .codeForm button {
+  min-height: 46px;
+}
+.strike {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.log {
+  list-style: none;
+  padding: 0;
+}
+.log li {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.business label.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0;
+}
+.business .switch input {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+.inbox .noticeRow small,
+.admin .log small {
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: #596961;
+  font-weight: 500;
+}
+.admin .sections {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.admin .sections button {
+  flex: none;
+}
+.admin .codeForm label,
+.admin .codeForm input {
+  margin-top: 0;
+}
+.admin .row .badge {
+  margin-left: auto;
+}
+.admin .shop > button,
+.inbox .shop > button {
+  margin-top: 10px;
+}
+.inbox .shop button:not(.primary, .ml-auto) {
+  border: 1px solid #aebeb6;
+  border-radius: 24px;
+  padding: 0 20px;
+}

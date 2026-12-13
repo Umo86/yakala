@@ -41,6 +41,9 @@ import Reservations, { forgetReservations } from "./reservations";
 import { ArrowRight, ArrowLeft } from "lucide-react";
 import { Banner, Vendors, Storefront, directory } from "./vendors";
 import Dashboard from "./dashboard";
+import Admin from "./admin";
+import Inbox from "./inbox";
+import { Bell } from "lucide-react";
 export default function Page() {
   const [lang, L] = useState("en");
   useEffect(() => {
@@ -80,7 +83,8 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     [booking, setBooking] = useState(false),
     [trouble, setTrouble] = useState(""),
     [resume, setResume] = useState(false),
-    [failedSign, setFailedSign] = useState(false);
+    [failedSign, setFailedSign] = useState(false),
+    [told, setTold] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     A(areas[Number(localStorage.area)] ? Number(localStorage.area) : 0);
@@ -98,9 +102,11 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
   const [route, setRoute] = useState("");
   useEffect(() => {
     const sync = () => {
+      const alerts = location.hash === "#alerts";
+      if (alerts) history.replaceState(null, "", location.pathname);
       setRoute(location.hash);
       M("");
-      R("");
+      R(alerts ? "inbox" : "");
       window.scrollTo(0, 0);
     };
     sync();
@@ -156,6 +162,45 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     const timer = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(timer);
   }, [account.uid]);
+  useEffect(() => {
+    const fresh = items.find((d) => d.id === detail.id);
+    if (fresh) D(fresh);
+  }, [items]);
+  useEffect(() => {
+    if (!route.startsWith("#deal/")) return;
+    const id = route.slice(6);
+    history.replaceState(null, "", location.pathname);
+    setRoute("");
+    // Alerts can be about deals posted after this list was loaded.
+    market()
+      .then((rows) => {
+        itemsSet(rows);
+        const wanted = rows.find((d) => d.id === id);
+        if (wanted) show(wanted);
+      })
+      .catch(() => fail(true));
+  }, [route]);
+  useEffect(() => {
+    // Alerts arrive in the language chosen here.
+    const chosen = localStorage.lang === "tr" ? "tr" : "en";
+    if (account.lang && account.lang !== chosen)
+      db!.rpc("set_alerts", { lang: chosen }).then(account.reload);
+  }, [account.lang, lang]);
+  async function follow(shop: string, on: boolean) {
+    if (!account.uid) return M("account");
+    await db!.rpc("follow", { shop, on });
+    account.reload();
+  }
+  async function tellMe(action: string, body: object) {
+    if (!account.uid) {
+      setResume(action === "wait");
+      return M("account");
+    }
+    const { error } = await db!.rpc(action, body);
+    setTold(error ? problem(error) : action + "_ok");
+    if (action === "wait") refresh();
+  }
+  const soldOut = (d: Deal) => !!db && !d.offer && !d.stock;
   const miles = (d: Deal) =>
     position
       ? distances(position, { lat: d.lat!, lng: d.lng! })
@@ -173,6 +218,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     D(d);
     setQuantity(1);
     setTrouble("");
+    setTold("");
     M("deal");
   };
   async function reserve() {
@@ -207,7 +253,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           .filter((d) =>
             view === "saved"
               ? favorites.includes(d.id)
-              : view === "discover" && offers === !!d.offer,
+              : view === "discover" && offers === !!d.offer && !soldOut(d),
           )
           .filter((d) =>
             ((d.title || t(d.key)) + " " + d.shop)
@@ -244,6 +290,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
         <div className="row price">
           £{d.price.toFixed(2)} <s>£{d.old.toFixed(2)}</s>
           {!!d.stock && <small>{t("left", { n: d.stock })}</small>}
+          {soldOut(d) && <small>{t("soldOut")}</small>}
         </div>
       </div>
     );
@@ -264,7 +311,11 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
         aria-label={t("search")}
         placeholder={t("search")}
         value={all ? term : query}
-        onChange={(e) => (all ? setTerm(e.target.value) : Q(e.target.value))}
+        onChange={(e) => {
+          setTold("");
+          if (all) setTerm(e.target.value);
+          else Q(e.target.value);
+        }}
       />
       <button aria-label={t("browse")}>
         <ArrowRight />
@@ -312,6 +363,21 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           {!role && nav}
           <div className="row tools">
             {language}
+            {db && account.uid && (
+              <button
+                className="bell"
+                aria-label={
+                  t("alerts") +
+                  (account.unread ? " (" + account.unread + ")" : "")
+                }
+                onClick={() => R("inbox")}
+              >
+                <Bell />
+                {account.unread > 0 && (
+                  <span aria-hidden="true">{Math.min(account.unread, 99)}</span>
+                )}
+              </button>
+            )}
             <button className="primary" onClick={() => M("account")}>
               <UserRound />
               {t(account.email ? "account" : "sign")}
@@ -338,6 +404,33 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
             back={() => go("discover")}
             navigate={R}
           />
+        ) : role === "inbox" ? (
+          account.uid ? (
+            <Inbox
+              key={account.uid}
+              back={() => go("discover")}
+              changed={account.reload}
+              open={(n) => {
+                if (n.data.deal) location.hash = "deal/" + n.data.deal;
+                else if (/^(shop_approved|removed)$/.test(n.kind)) R("post");
+                else if (n.kind === "shop_rejected") R("apply");
+                else go("book");
+              }}
+            />
+          ) : (
+            <div className="empty">
+              <p>{t("signForAlerts")}</p>
+              <button className="primary" onClick={() => M("account")}>
+                {t("sign")}
+              </button>
+            </div>
+          )
+        ) : db && role === "admin" ? (
+          <Admin
+            back={() => go("discover")}
+            review={() => R("review")}
+            changed={refresh}
+          />
         ) : role ? (
           <Dashboard
             manage={() => R("post")}
@@ -359,7 +452,17 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               </button>
             )}
             {shopRoute && group && (
-              <Storefront key={group.d.shopId} group={group} />
+              <Storefront
+                key={group.d.shopId}
+                group={group}
+                following={account.follows.includes(group.d.shopId!)}
+                follow={() =>
+                  follow(
+                    group.d.shopId!,
+                    !account.follows.includes(group.d.shopId!),
+                  )
+                }
+              />
             )}
             {all && (
               <>
@@ -437,10 +540,33 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
             {!shopRoute && !all && view !== "book" && (
               <Toolbar
                 filter={filter}
-                set={setFilter}
+                set={(f) => {
+                  setTold("");
+                  setFilter(f);
+                }}
                 map={map}
                 flip={() => setMap(!map)}
               />
+            )}
+            {db && home && (query.trim() || filter.category) && (
+              <div className="row saveSearch">
+                <button
+                  onClick={() =>
+                    tellMe("save_search", {
+                      words: query.trim(),
+                      category: filter.category,
+                      max: +filter.max ? Math.round(+filter.max * 100) : null,
+                      radius: +filter.radius || null,
+                      tags: filter.tags.filter((k) => k !== "now"),
+                      ...(position || centres[area]),
+                    })
+                  }
+                >
+                  <Bell />
+                  {t("saveSearch")}
+                </button>
+                {told && <p role="status">{t(told)}</p>}
+              </div>
             )}
             {failed && (
               <button onClick={refresh}>
@@ -659,7 +785,23 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   {t("show")}
                 </button>
               )}
-              {db && !detail.offer && (
+              {soldOut(detail) && (
+                <div className="reserveBox">
+                  <strong>{t("soldOut")}</strong>
+                  {told ? (
+                    <p role="status">{t(told)}</p>
+                  ) : (
+                    <button
+                      className="wide primary"
+                      onClick={() => tellMe("wait", { target: detail.id })}
+                    >
+                      <Bell />
+                      {t("waitFor")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {db && !detail.offer && !soldOut(detail) && (
                 <div className="reserveBox">
                   <div className="row">
                     <span>{t("quantity")}</span>
@@ -692,7 +834,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   <p>{t("reserveNote", { n: detail.minutes! })}</p>
                 </div>
               )}
-              <p>{t(detail.stock ? "store" : "offerinfo")}</p>
+              <p>{t(detail.offer ? "offerinfo" : "store")}</p>
               {!db && <p>{t("sample")}</p>}
               <button
                 className={"wide" + (db && !detail.offer ? "" : " primary")}

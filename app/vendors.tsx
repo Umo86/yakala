@@ -10,6 +10,8 @@ import {
   MapPin,
   Navigation,
   Link2,
+  Bell,
+  BellRing,
   Store,
   Wheat,
   CakeSlice,
@@ -142,6 +144,8 @@ export function Banner({
 }: Props & { children: React.ReactNode }) {
   const [index, set] = useState(0),
     t = useTranslations();
+  // Shops chosen by the Yakala team come first, then the nearest.
+  groups = [...groups].sort((a, b) => +!!b.d.featured - +!!a.d.featured);
   const featured = groups[index % groups.length]?.d;
   return (
     <section className="banner">
@@ -218,7 +222,15 @@ export function Vendors({
     </section>
   );
 }
-export function Storefront({ group }: { group: Group }) {
+export function Storefront({
+  group,
+  following,
+  follow,
+}: {
+  group: Group;
+  following: boolean;
+  follow: () => void;
+}) {
   const { d, rows, distance } = group,
     t = useTranslations(),
     [copy, set] = useState("");
@@ -370,6 +382,19 @@ export function Storefront({ group }: { group: Group }) {
               <Phone />
               {d.publicPhone}
             </a>
+          )}
+          {db && (
+            <>
+              <button
+                className={"wide followShop" + (following ? "" : " primary")}
+                aria-pressed={following}
+                onClick={follow}
+              >
+                {following ? <BellRing /> : <Bell />}
+                {t(following ? "following" : "follow")}
+              </button>
+              {following && <p>{t("followNote")}</p>}
+            </>
           )}
           <div className="row storeActions">
             <a

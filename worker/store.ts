@@ -1,6 +1,8 @@
 import { categories } from "../lib/business";
 import type { Config } from "./billing";
 import { cancel, counter, mine, reserve, scan, settle } from "./reservations";
+import { announce, notices } from "./notices";
+import { admin } from "./admin";
 export function check(
   ok: unknown,
   status = 400,
@@ -160,7 +162,7 @@ function listing(d: any) {
 export async function market(db: D1Database) {
   const { results } = await db
     .prepare(
-      "SELECT d.id,d.business,d.details,d.stock,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? AND (d.stock IS NULL OR d.stock>0) ORDER BY d.ends LIMIT 200",
+      "SELECT d.id,d.business,d.details,d.stock,b.featured,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? ORDER BY d.stock=0,d.ends LIMIT 200",
     )
     .bind(Date.now())
     .all<any>();
@@ -194,6 +196,7 @@ function present(r: any) {
     postcode,
     hours,
     pic,
+    featured: !!r.featured,
   };
 }
 export async function execute(
@@ -207,11 +210,26 @@ export async function execute(
   const user = await q("SELECT * FROM profiles WHERE id=?", uid).first<any>();
   check(user, 403);
   const { details, target, shop, review, verdict, note } = body;
+  if (action.startsWith("admin_")) {
+    check(user.is_admin, 403);
+    return admin(env, uid, action, body);
+  }
   switch (action) {
     case "me":
       return {
         uid,
         email: user.email,
+        lang: user.lang,
+        follows: (
+          await q(
+            "SELECT business FROM follows WHERE profile=?",
+            uid,
+          ).all<any>()
+        ).results.map((x) => x.business),
+        unread: (await q(
+          "SELECT count(*) AS n FROM notices WHERE profile=? AND seen=0",
+          uid,
+        ).first<{ n: number }>())!.n,
         assigned: [
           "customer",
           ...(user.is_admin ? ["admin"] : []),
@@ -298,17 +316,27 @@ export async function execute(
             (verdict === "rejected" && text(note, 500))),
       );
       const now = new Date();
-      const result = await q(
-        "UPDATE applications SET status=?,reason=?,reviewer=?,reviewed=? WHERE id=? AND status='pending' AND applicant<>?",
-        verdict,
-        verdict === "approved" ? null : note,
-        uid,
-        +now,
-
-        target,
-        uid,
-      ).run();
-      check(result.meta.changes, 409);
+      const [logged] = await db.batch([
+        q(
+          "INSERT INTO audit(admin,action,target,label,note,created) SELECT ?,?,id,json_extract(details,'$.name'),?,? FROM applications WHERE id=? AND status='pending' AND applicant<>?",
+          uid,
+          verdict,
+          verdict === "approved" ? "" : note,
+          +now,
+          target,
+          uid,
+        ),
+        q(
+          "UPDATE applications SET status=?,reason=?,reviewer=?,reviewed=? WHERE id=? AND status='pending' AND applicant<>?",
+          verdict,
+          verdict === "approved" ? null : note,
+          uid,
+          +now,
+          target,
+          uid,
+        ),
+      ]);
+      check(logged.meta.changes, 409);
       return true;
     }
     case "profile": {
@@ -336,13 +364,17 @@ export async function execute(
     case "my_shops":
       return (
         await q(
-          "SELECT b.id,a.details,b.trial_end,b.subscription,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
+          "SELECT b.id,a.details,b.trial_end,b.subscription,b.suspended,b.suspend_reason,b.free_until,b.tell_followers,(SELECT count(*) FROM follows WHERE business=b.id) AS followers,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
           uid,
         ).all<any>()
       ).results.map((r) => ({
         ...JSON.parse(r.details),
         id: r.id,
         enabled: !!r.enabled,
+        suspended: r.suspended ? r.suspend_reason : null,
+        free_until: r.free_until,
+        followers: r.followers,
+        tell: !!r.tell_followers,
         role: r.role,
         ...(r.role === "owner"
           ? { trial_end: r.trial_end, customer: !!r.subscription }
@@ -394,11 +426,12 @@ export async function execute(
         ...details,
         photo: await keep(env, details.photo, 400000),
       });
+      const id = crypto.randomUUID();
       const r = await q(
         "INSERT INTO deals(id,business,details,ends,stock,created) SELECT ?,?,?,?,?,? WHERE EXISTS (" +
           access +
           ")",
-        crypto.randomUUID(),
+        id,
         shop,
         data,
         ends,
@@ -408,6 +441,7 @@ export async function execute(
         shop,
       ).run();
       check(r.meta.changes, 403);
+      await announce(env, id, shop, JSON.parse(data));
       return true;
     }
     case "end_deal": {
@@ -421,6 +455,6 @@ export async function execute(
       return true;
     }
     default:
-      check(false, 404);
+      return notices(env, uid, action, body);
   }
 }

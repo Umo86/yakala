@@ -4,3 +4,5 @@ GOOGLE_CLIENT_ID=""
 GOOGLE_CLIENT_SECRET=""
 STRIPE_SECRET_KEY=""
 STRIPE_WEBHOOK_SECRET=""
+# Signs phone alerts. Run: node scripts/push-key.mjs
+VAPID_KEY=""

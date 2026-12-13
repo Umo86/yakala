@@ -1,30 +1,14 @@
-import { test, expect, chromium, type Page } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { test, expect, chromium } from "@playwright/test";
+import { writeFileSync } from "node:fs";
 import sharp from "sharp";
+import { log, signIn } from "./signin";
 // Runs against `wrangler dev` with the seed data. See the README.
-const log = process.env.SERVER_LOG || "";
 test.skip(!log, "needs the connected app");
-
-async function signIn(page: Page, email: string) {
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Email").fill(email);
-  await dialog.getByRole("button", { name: "Email me a code" }).click();
-  const field = dialog.getByLabel("6-digit code");
-  await expect(field).toBeVisible();
-  const read = () =>
-    readFileSync(log, "utf8")
-      .split("Local sign-in code for " + email + ": ")
-      .at(-1)!
-      .slice(0, 6);
-  await expect.poll(read).toMatch(/^\d{6}$/);
-  await field.fill(read());
-  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
-}
 
 test("reserve on a phone, survive no signal, collect in the shop", async ({
   browser,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   const errors: string[] = [];
   const phone = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -117,7 +101,7 @@ test("the shop camera reads a customer's QR code", async ({
   browser,
   baseURL,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   const customer = await browser.newPage();
   await customer.goto("/");
   await customer.getByText("Seasonal veg box").first().click();

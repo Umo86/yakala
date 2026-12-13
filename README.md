@@ -20,7 +20,7 @@ Use wrangler.backend.jsonc for the Worker and D1. The default wrangler.jsonc and
 
 ## Try the connected app locally
 
-1. Copy .dev.vars.example to .dev.vars and fill in APP_SECRET.
+1. Copy .dev.vars.example to .dev.vars and fill in APP_SECRET. Run `node scripts/push-key.mjs` and paste the result into VAPID_KEY. Restart Wrangler after changing this file.
 2. `pnpm exec wrangler d1 migrations apply yakala --local -c wrangler.backend.jsonc`
 3. `node scripts/seed.mjs > .wrangler/seed.sql` then `pnpm exec wrangler d1 execute yakala --local -c wrangler.backend.jsonc --file .wrangler/seed.sql`. Sample deals last a few hours, so run this again when they end. Never run it with --remote.
 4. Build with NEXT_PUBLIC_WORKER=1, then `pnpm exec wrangler dev -c wrangler.backend.jsonc --port 8790`.
@@ -29,7 +29,17 @@ Sign-in codes are printed in the Wrangler window, not emailed. Sample accounts a
 
 ## Reservation rules
 
-Customers may hold 3 open reservations. A missed pickup or a no-show adds a strike for 30 days, and 3 strikes pause reservations for 7 days. These numbers live in the D1 settings table. Customers can cancel free until time runs out. A shop cancellation never adds a strike, and its stock is not put back on sale. Scanning a code close to the deadline allows 5 more minutes to pay, but never past a use-by date. Stock, strikes and bans are applied by database triggers so two customers cannot get the same last item.
+Customers may hold 3 open reservations. A missed pickup or a no-show adds a strike for 30 days, and 3 strikes pause reservations for 7 days. Admins can change these numbers in the admin panel. Customers can cancel free until time runs out. A shop cancellation never adds a strike, and its stock is not put back on sale. Scanning a code close to the deadline allows 5 more minutes to pay, but never past a use-by date. Stock, strikes and bans are applied by database triggers so two customers cannot get the same last item.
+
+## Notifications
+
+Customers hear when a reservation is confirmed, about to run out, expired, marked as not collected or cancelled by the shop, and when a strike is removed. They can follow shops, save searches and wait for sold-out deals. Everything appears in the in-app list. Phone alerts use Web Push and need the VAPID_KEY secret. The push itself is empty; the phone fetches the wording from Yakala, so push services never see it. On iPhone the app must first be added to the home screen.
+
+Follower messages are off until the shop owner turns them on under Optional features, and are limited to one every 3 hours per shop. Saved searches send at most 5 messages a day per customer. Reminders depend on the job that runs every minute, so locally trigger it with `curl "http://localhost:8790/cdn-cgi/local/scheduled?cron=*+*+*+*+*"`.
+
+## Admin panel
+
+Sign in as an admin, then Account → Administrator. Admins can see totals, suspend or restore shops and customers, give a shop free access until a date, show a shop first on the homepage, remove strikes and deals, and change the reservation rules. Every change is written to a log that cannot be edited, in the same transaction as the change.
 
 ## Trial and access
 
@@ -39,7 +49,7 @@ Only a verified webhook followed by a current Stripe subscription lookup grants 
 
 ## Current scope
 
-Applications, review, marketplace filters, postcode search, mapping, listing management and test billing are implemented. Maps use OpenStreetMap by default with an optional public Mapbox token. Postcodes are looked up with postcodes.io. Sign-in, reservations, QR collection, expiry and strikes work in the connected build. The listing feed is capped at 200 entries. Notifications, admin screens for strikes and settings, and full operational dashboards remain future work.
+Applications, review, marketplace filters, postcode search, mapping, listing management and test billing are implemented. Maps use OpenStreetMap by default with an optional public Mapbox token. Postcodes are looked up with postcodes.io. Sign-in, reservations, QR collection, expiry and strikes work in the connected build. The listing feed is capped at 200 entries. Notifications and the admin panel work in the connected build too. Business dashboards, templates, scheduling, staff invitations and branches remain future work.
 
 ## Vendor profiles
 

@@ -6,6 +6,7 @@ export type Config = {
   EMAIL?: SendEmail;
   EMAIL_FROM?: string;
   APP_SECRET?: string;
+  VAPID_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   STRIPE_PRICE: string;

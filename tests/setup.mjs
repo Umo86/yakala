@@ -20,6 +20,7 @@ export function setup() {
       return {
         bind(...args) {
           return {
+            now: () => stmt.run(...args),
             run: async () => ({ meta: stmt.run(...args) }),
             first: async (key) => {
               const row = stmt.get(...args) ?? null;
@@ -30,6 +31,18 @@ export function setup() {
         },
       };
     },
+  };
+  // D1 runs a batch as one transaction.
+  DB.batch = async (list) => {
+    sql.exec("BEGIN");
+    try {
+      const done = list.map((s) => ({ meta: s.now() }));
+      sql.exec("COMMIT");
+      return done;
+    } catch (e) {
+      sql.exec("ROLLBACK");
+      throw e;
+    }
   };
   const files = new Map();
   const MEDIA = {

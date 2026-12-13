@@ -29,7 +29,7 @@ export async function identity(env: Config, req: Request) {
   const token = cookies(req).get(named(req, "session"));
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT profile FROM sessions WHERE hash=? AND expires>?",
+    "SELECT s.profile FROM sessions s JOIN profiles p ON p.id=s.profile WHERE s.hash=? AND s.expires>? AND p.suspended=0",
   )
     .bind(await digest(token), Date.now())
     .first<{ profile: string }>();
@@ -41,6 +41,12 @@ async function start(env: Config, req: Request, email: string) {
   )
     .bind(crypto.randomUUID(), email)
     .run();
+  const person = await env.DB.prepare(
+    "SELECT suspended FROM profiles WHERE email=?",
+  )
+    .bind(email)
+    .first<{ suspended: number }>();
+  check(!person!.suspended, 403, "suspended");
   const token = random(32);
   await env.DB.prepare(
     "INSERT INTO sessions(hash,profile,expires) SELECT ?,id,? FROM profiles WHERE email=?",

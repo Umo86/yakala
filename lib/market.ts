@@ -16,6 +16,11 @@ export type Shop = {
   hours: string;
   postcode: string;
   pic?: number;
+  featured?: boolean;
+  suspended?: string | null;
+  free_until?: number;
+  followers?: number;
+  tell?: boolean;
 };
 export const centres = [
   { lat: 51.577, lng: -0.098 },
@@ -150,6 +155,7 @@ export function convert(d: any, s: Shop): Deal {
     publicPhone: s.publicPhone,
     shopCategory: s.category,
     shopId: s.id,
+    featured: s.featured,
     address: s.address + ", " + s.postcode,
     hours: s.hours,
     price: d.price / 100,
