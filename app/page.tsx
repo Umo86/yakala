@@ -24,7 +24,7 @@ import tr from "../messages/tr.json";
 import { areas, catalog, Deal } from "../lib/catalog";
 import { Account, useAccount } from "./account";
 import Business from "./business";
-import { db } from "./account";
+import { db, problem } from "./account";
 import { Toolbar, Locate, MapView } from "./discovery";
 import {
   blank,
@@ -37,6 +37,7 @@ import {
 } from "../lib/market";
 import { matches } from "../lib/market";
 import Post from "./post";
+import Reservations, { forgetReservations } from "./reservations";
 import { ArrowRight, ArrowLeft } from "lucide-react";
 import { Banner, Vendors, Storefront, directory } from "./vendors";
 import Dashboard from "./dashboard";
@@ -45,7 +46,7 @@ export default function Page() {
   useEffect(() => {
     L(localStorage.lang === "tr" ? "tr" : "en");
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
-      navigator.serviceWorker.register("/sw.js");
+      navigator.serviceWorker.register(db ? "/sw.js?app=1" : "/sw.js");
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -75,10 +76,20 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     [modal, M] = useState(""),
     [detail, D] = useState<Deal>(catalog[0]),
     [role, R] = useState("");
+  const [quantity, setQuantity] = useState(1),
+    [booking, setBooking] = useState(false),
+    [trouble, setTrouble] = useState(""),
+    [resume, setResume] = useState(false),
+    [failedSign, setFailedSign] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     A(areas[Number(localStorage.area)] ? Number(localStorage.area) : 0);
     F(JSON.parse(localStorage.favorites || "[]"));
+    if (new URLSearchParams(location.search).get("signin") === "failed") {
+      history.replaceState(null, "", location.pathname + location.hash);
+      setFailedSign(true);
+      setTimeout(() => M("account"));
+    }
   }, []);
   useEffect(() => {
     if (modal) dialog.current?.showModal();
@@ -160,8 +171,27 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
   );
   const show = (d: Deal) => {
     D(d);
+    setQuantity(1);
+    setTrouble("");
     M("deal");
   };
+  async function reserve() {
+    if (!account.uid) {
+      setResume(true);
+      M("account");
+      return;
+    }
+    setBooking(true);
+    setTrouble("");
+    const { error } = await db!.rpc("reserve", {
+      target: detail.id,
+      quantity,
+    });
+    setBooking(false);
+    refresh();
+    if (error) setTrouble(problem(error));
+    else go("book");
+  }
   const closing = (d: Deal) =>
     d.ends
       ? d.end
@@ -207,7 +237,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
         <h2>{d.title || t(d.key)}</h2>
         <div className="row muted">
           <Clock3 size={15} />
-          {!d.starts && t(d.stock ? "today" : "valid")} {d.time}
+          {(!d.starts || (d.today && !!d.stock)) &&
+            t(d.stock ? "today" : "valid")}{" "}
+          {d.time}
         </div>
         <div className="row price">
           £{d.price.toFixed(2)} <s>£{d.old.toFixed(2)}</s>
@@ -439,13 +471,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                         <ChevronRight />
                       </button>
                     )}
-                    <button
-                      className="card"
-                      onClick={() => {
-                        D(d);
-                        M("deal");
-                      }}
-                    >
+                    <button className="card" onClick={() => show(d)}>
                       <img src={d.photo} alt="" />
                       <b>−{d.discount}%</b>
                       {info(d, !shopRoute)}
@@ -469,7 +495,15 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 ))}
               </div>
             )}
-            {!all && !list.length && (
+            {db && view === "book" && !shopRoute && !all && (
+              <Reservations
+                uid={account.uid}
+                signIn={() => M("account")}
+                explore={() => go("discover")}
+                changed={refresh}
+              />
+            )}
+            {!all && !list.length && !(db && view === "book" && !shopRoute) && (
               <div className="empty">
                 <p>
                   {t(
@@ -512,7 +546,10 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
       </main>
       <dialog
         ref={dialog}
-        onCancel={() => M("")}
+        onCancel={() => {
+          setResume(false);
+          M("");
+        }}
         onClick={(e) => {
           if (e.target === dialog.current) M("");
         }}
@@ -622,10 +659,43 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   {t("show")}
                 </button>
               )}
+              {db && !detail.offer && (
+                <div className="reserveBox">
+                  <div className="row">
+                    <span>{t("quantity")}</span>
+                    <button
+                      aria-label={t("fewer")}
+                      disabled={quantity <= 1}
+                      onClick={() => setQuantity(quantity - 1)}
+                    >
+                      −
+                    </button>
+                    <output aria-live="polite">{quantity}</output>
+                    <button
+                      aria-label={t("more")}
+                      disabled={quantity >= Math.min(99, detail.stock)}
+                      onClick={() => setQuantity(quantity + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                  {trouble && <p role="alert">{t(trouble)}</p>}
+                  <button
+                    className="wide primary"
+                    disabled={booking}
+                    onClick={reserve}
+                  >
+                    {t(booking ? "busy" : "reserveFor", {
+                      price: "£" + (detail.price * quantity).toFixed(2),
+                    })}
+                  </button>
+                  <p>{t("reserveNote", { n: detail.minutes! })}</p>
+                </div>
+              )}
               <p>{t(detail.stock ? "store" : "offerinfo")}</p>
               {!db && <p>{t("sample")}</p>}
               <button
-                className="wide primary"
+                className={"wide" + (db && !detail.offer ? "" : " primary")}
                 onClick={() => toggle(detail.id)}
               >
                 {t(favorites.includes(detail.id) ? "remove" : "save")}
@@ -634,6 +704,18 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           ) : (
             <Account
               {...account}
+              failed={failedSign}
+              done={async () => {
+                await account.reload();
+                setFailedSign(false);
+                M(resume ? "deal" : "");
+                setResume(false);
+              }}
+              leave={async () => {
+                forgetReservations();
+                await account.reload();
+                go("discover");
+              }}
               open={(r) => {
                 R(r);
                 M("");

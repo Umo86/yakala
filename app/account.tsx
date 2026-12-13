@@ -1,5 +1,5 @@
-import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 
 export const db =
@@ -8,7 +8,9 @@ export const db =
         async rpc(action: string, body: unknown = {}) {
           try {
             const res = await fetch(
-              (action === "marketplace" ? "/api/" : "/api/private/") + action,
+              (action === "marketplace" || action.startsWith("auth/")
+                ? "/api/"
+                : "/api/private/") + action,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -23,30 +25,142 @@ export const db =
         },
       }
     : null;
+const problems = [
+  "bad_email",
+  "bad_code",
+  "slow_down",
+  "not_configured",
+  "signed_out",
+  "banned",
+  "open_limit",
+  "sold_out",
+  "closed",
+  "bad_scan",
+  "other_shop",
+  "stock_changed",
+  "bad_photo",
+];
+/** The translation key that explains an error from the server. */
+export const problem = (e: any): string =>
+  problems.includes(e?.message) ? e.message : "failed";
+const nobody = { email: "", uid: "", assigned: [] as string[] };
 export function useAccount() {
-  const [account, set] = useState({
-    email: "",
-    uid: "",
-    assigned: [] as string[],
-  });
-  useEffect(() => {
-    db?.rpc("me").then(({ data }) => {
-      if (data) set(data);
-    });
+  const [account, set] = useState(nobody);
+  const reload = useCallback(async () => {
+    if (!db) return;
+    const { data, error } = await db.rpc("me");
+    if (!error) {
+      set(data || nobody);
+      localStorage.setItem("yakala-uid", data?.uid || "");
+    } else {
+      // Without signal, remember who was here so their saved codes still open.
+      const uid = localStorage.getItem("yakala-uid") || "";
+      set((old) => (old.uid ? old : { ...nobody, uid }));
+    }
   }, []);
-  return account;
+  useEffect(() => {
+    reload();
+    window.addEventListener("online", reload);
+    return () => window.removeEventListener("online", reload);
+  }, [reload]);
+  return { ...account, reload };
+}
+function SignIn({ done, failed }: { done: () => void; failed: boolean }) {
+  const t = useTranslations(),
+    lang = useLocale(),
+    [email, setEmail] = useState(""),
+    [code, setCode] = useState(""),
+    [sent, setSent] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(failed ? "error" : "");
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const { error } = await (sent
+      ? db!.rpc("auth/verify", { email, code })
+      : db!.rpc("auth/code", { email, lang }));
+    setBusy(false);
+    if (error) setError(problem(error));
+    else if (sent) done();
+    else setSent(true);
+  }
+  return (
+    <form className="signIn" onSubmit={submit}>
+      <p>{t(sent ? "codeSent" : "signNote", { email })}</p>
+      {process.env.NEXT_PUBLIC_GOOGLE === "1" && !sent && (
+        <a className="wide row" href="/api/auth/google">
+          {t("via", { provider: "Google" })}
+        </a>
+      )}
+      {sent ? (
+        <label>
+          {t("sixDigits")}
+          <input
+            key="code"
+            className="wide codeInput"
+            autoFocus
+            required
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9 ]{6,7}"
+            maxLength={7}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </label>
+      ) : (
+        <label>
+          {t("email")}
+          <input
+            key="email"
+            className="wide"
+            type="email"
+            required
+            maxLength={254}
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+      )}
+      {error && <p role="alert">{t(error)}</p>}
+      <button className="wide primary" disabled={busy}>
+        {t(busy ? "busy" : sent ? "sign" : "send")}
+      </button>
+      {sent && (
+        <button
+          type="button"
+          className="wide"
+          disabled={busy}
+          onClick={() => {
+            setSent(false);
+            setCode("");
+            setError("");
+          }}
+        >
+          {t("otherEmail")}
+        </button>
+      )}
+    </form>
+  );
 }
 export function Account({
   email,
   assigned,
   open,
+  done,
+  leave,
+  failed,
 }: {
   email: string;
   assigned: string[];
   open: (s: string) => void;
+  done: () => void;
+  leave: () => void;
+  failed: boolean;
 }) {
-  const t = useTranslations(),
-    [status, T] = useState("");
+  const t = useTranslations();
   return (
     <>
       <h2>{t(email ? "account" : "sign")}</h2>
@@ -61,20 +175,18 @@ export function Account({
           <button
             className="wide"
             onClick={async () => {
-              location.assign("/cdn-cgi/access/logout");
+              await db!.rpc("auth/logout");
+              leave();
             }}
           >
             {t("out")}
           </button>
         </>
       ) : db ? (
-        <a className="wide primary" href="/api/private/login">
-          {t("sign")}
-        </a>
+        <SignIn done={done} failed={failed} />
       ) : (
         <p>{t("authoff")}</p>
       )}
-      {status && <p role="status">{t(status)}</p>}
       {(!db || assigned.some((r) => r === "owner" || r === "staff")) && (
         <button className="wide" onClick={() => open("post")}>
           {t("manage")}

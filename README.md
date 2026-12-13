@@ -10,13 +10,26 @@ Run `pnpm test` for SQLite and mocked Stripe tests. Run `pnpm e2e` with Chrome i
 
 ## Cloudflare backend
 
-Use wrangler.backend.jsonc for the Worker and D1. The default wrangler.jsonc and deploy script are for the demo only. Keep the demo and connected Worker on separate deployments. Change the backend Worker name before deploying to avoid replacing the demo.
+Use wrangler.backend.jsonc for the Worker and D1. The default wrangler.jsonc and deploy script are for the demo only. Keep the demo and connected Worker on separate deployments. The backend Worker is called yakala-app so it cannot replace the demo.
 
 1. Run `pnpm exec wrangler d1 migrations apply yakala --local -c wrangler.backend.jsonc` for local development. For a hosted environment create a D1 database called yakala, replace local-yakala with its ID and apply migrations with --remote in the intended account.
-2. On the hosted domain protect /api/private/* using Cloudflare Access with the intended sign-in policy. Leave /api/marketplace and /api/stripe/webhook public. Set ACCESS_TEAM to the team slug and ACCESS_AUD to the application audience. The Worker checks signed identity tokens. After a trusted reviewer signs in, verify their profile ID and grant is_admin=1 for that ID in D1. Approval cannot be performed by the applicant.
+2. Customers and shops sign in with an emailed 6-digit code. Set the APP_SECRET secret to at least 32 random characters. It signs QR codes and sign-in codes, so changing it invalidates both. Add the domain to Cloudflare Email Sending (needs Workers Paid) and set EMAIL_FROM to an address on it. Google sign-in is optional: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, register https://YOUR-HOST/api/auth/google/callback and build with NEXT_PUBLIC_GOOGLE=1. After a trusted reviewer signs in, verify their profile ID and grant is_admin=1 for that ID in D1. Approval cannot be performed by the applicant. Create an R2 bucket called yakala-media for photos and logos.
 3. Use Stripe sandbox price price_1Um1muRpfc7S9gNw1O1XOK83 on the Yakala.co.uk sandbox. Configure the Stripe customer portal to support payment method updates and cancellation. Subscribe a signed webhook at https://YOUR-HOST/api/stripe/webhook to checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid and invoice.payment_failed.
 4. Run `pnpm exec wrangler secret put STRIPE_SECRET_KEY -c wrangler.backend.jsonc` and repeat for STRIPE_WEBHOOK_SECRET. Use test credentials only. For local development keep credentials in ignored .dev.vars. Never put secrets in frontend variables. Enable Stripe trial reminders and payment recovery in the sandbox and verify email settings.
 5. Set NEXT_PUBLIC_WORKER=1 at build time and run `pnpm build`. Run `pnpm exec wrangler types -c wrangler.backend.jsonc` after configuration changes. Check `pnpm exec wrangler deploy --dry-run -c wrangler.backend.jsonc` before deploying the connected build using the same command without --dry-run. Test the hosted flow with a sandbox card before enabling any public signups.
+
+## Try the connected app locally
+
+1. Copy .dev.vars.example to .dev.vars and fill in APP_SECRET.
+2. `pnpm exec wrangler d1 migrations apply yakala --local -c wrangler.backend.jsonc`
+3. `node scripts/seed.mjs > .wrangler/seed.sql` then `pnpm exec wrangler d1 execute yakala --local -c wrangler.backend.jsonc --file .wrangler/seed.sql`. Sample deals last a few hours, so run this again when they end. Never run it with --remote.
+4. Build with NEXT_PUBLIC_WORKER=1, then `pnpm exec wrangler dev -c wrangler.backend.jsonc --port 8790`.
+
+Sign-in codes are printed in the Wrangler window, not emailed. Sample accounts are owner@yakala.test, staff@yakala.test and admin@yakala.test. Any other address becomes a new customer. Local development does not run the expiry job by itself, but opening any reservation screen settles overdue ones. To test in Chrome, send Wrangler's output to a file and run `pnpm e2e connected` with TEST_URL and SERVER_LOG set to the address and that file.
+
+## Reservation rules
+
+Customers may hold 3 open reservations. A missed pickup or a no-show adds a strike for 30 days, and 3 strikes pause reservations for 7 days. These numbers live in the D1 settings table. Customers can cancel free until time runs out. A shop cancellation never adds a strike, and its stock is not put back on sale. Scanning a code close to the deadline allows 5 more minutes to pay, but never past a use-by date. Stock, strikes and bans are applied by database triggers so two customers cannot get the same last item.
 
 ## Trial and access
 
@@ -26,7 +39,7 @@ Only a verified webhook followed by a current Stripe subscription lookup grants 
 
 ## Current scope
 
-Applications, review, marketplace filters, postcode search, mapping, listing management and test billing are implemented. Maps use OpenStreetMap by default with an optional public Mapbox token. Postcodes are looked up with postcodes.io. The listing feed is capped at 50 entries. QR reservations, notifications and full operational dashboards remain future work.
+Applications, review, marketplace filters, postcode search, mapping, listing management and test billing are implemented. Maps use OpenStreetMap by default with an optional public Mapbox token. Postcodes are looked up with postcodes.io. Sign-in, reservations, QR collection, expiry and strikes work in the connected build. The listing feed is capped at 200 entries. Notifications, admin screens for strikes and settings, and full operational dashboards remain future work.
 
 ## Vendor profiles
 

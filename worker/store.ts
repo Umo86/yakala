@@ -1,4 +1,6 @@
 import { categories } from "../lib/business";
+import type { Config } from "./billing";
+import { cancel, counter, mine, reserve, scan, settle } from "./reservations";
 export function check(
   ok: unknown,
   status = 400,
@@ -10,6 +12,22 @@ const text = (x: unknown, max = 350, min = 1) =>
   typeof x === "string" && x.trim().length >= min && x.length <= max;
 const image = (x: string, max: number) =>
   text(x, max) && /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(x);
+const stored = /^\/api\/photo\/[0-9a-f-]{36}$/;
+/** Moves a new picture into R2 and returns its address. Kept pictures pass through. */
+async function keep(env: Config, value: any, max: number, current?: string) {
+  if (value === null || value === current || stored.test(value)) return value;
+  check(image(value, max), 400, "bad_photo");
+  const data = Uint8Array.from(atob(value.split(",")[1]), (c) =>
+    c.charCodeAt(0),
+  );
+  const label = (a: number) => String.fromCharCode(...data.slice(a, a + 4));
+  check(label(0) === "RIFF" && label(8) === "WEBP", 400, "bad_photo");
+  const key = crypto.randomUUID();
+  await env.MEDIA.put(key, data, {
+    httpMetadata: { contentType: "image/webp" },
+  });
+  return "/api/photo/" + key;
+}
 const integer = (x: number, max: number) =>
   Number.isInteger(x) && x >= 1 && x <= max;
 function local(d: Date) {
@@ -26,6 +44,7 @@ function local(d: Date) {
     .format(d)
     .replace(" ", "T");
 }
+export const londonDay = (d: Date) => local(d).slice(0, 10);
 export function trial(now: Date) {
   const d = new Date(local(now) + "Z"),
     day = d.getUTCDate();
@@ -48,7 +67,7 @@ function application(d: any) {
       /^([+]44|0)\d{9,10}$/.test(phone) &&
       text(postcode, 10) &&
       /^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/.test(postcode) &&
-      (logo === null || image(logo, 90000)),
+      (logo === null || stored.test(logo) || image(logo, 90000)),
   );
   return JSON.stringify({
     name: name.trim(),
@@ -103,8 +122,7 @@ function listing(d: any) {
         allergens,
         1000,
         ["bakery", "food", "grocery"].includes(category) ? 1 : 0,
-      ) &&
-      image(photo, 400000),
+      ),
   );
   for (const day of [use_by, best_before])
     check(
@@ -142,32 +160,49 @@ function listing(d: any) {
 export async function market(db: D1Database) {
   const { results } = await db
     .prepare(
-      "SELECT d.id,d.business,d.details,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? ORDER BY d.ends LIMIT 50",
+      "SELECT d.id,d.business,d.details,d.stock,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? AND (d.stock IS NULL OR d.stock>0) ORDER BY d.ends LIMIT 200",
     )
     .bind(Date.now())
     .all<any>();
-  return results.map((r) => {
-    const { name, address, postcode, hours, logo, bio, publicPhone, category } =
-      JSON.parse(r.store);
-    return {
-      deal: { ...JSON.parse(r.details), id: r.id, business_id: r.business },
-      shop: name,
-      logo,
-      bio,
-      publicPhone,
-      category,
-      address,
-      postcode,
-      hours,
-    };
-  });
+  return results.map(present);
+}
+function present(r: any) {
+  const {
+    name,
+    address,
+    postcode,
+    hours,
+    logo,
+    bio,
+    publicPhone,
+    category,
+    pic,
+  } = JSON.parse(r.store);
+  return {
+    deal: {
+      ...JSON.parse(r.details),
+      stock: r.stock,
+      id: r.id,
+      business_id: r.business,
+    },
+    shop: name,
+    logo,
+    bio,
+    publicPhone,
+    category,
+    address,
+    postcode,
+    hours,
+    pic,
+  };
 }
 export async function execute(
-  db: D1Database,
+  env: Config,
   uid: string,
   action: string,
   body: any,
 ) {
+  const db = env.DB;
   const q = (sql: string, ...params: any[]) => db.prepare(sql).bind(...params);
   const user = await q("SELECT * FROM profiles WHERE id=?", uid).first<any>();
   check(user, 403);
@@ -188,6 +223,32 @@ export async function execute(
           ).results.map((x) => x.role),
         ],
       };
+    case "reserve":
+      return reserve(env, uid, body);
+    case "my_reservations":
+      return mine(env, uid);
+    case "cancel_reservation":
+      return cancel(env, uid, target);
+    case "shop_reservations":
+      return counter(env, uid, shop);
+    case "scan":
+      return scan(env, uid, body);
+    case "collect":
+      return settle(env, uid, target, "collected");
+    case "no_show":
+      return settle(env, uid, target, "no_show");
+    case "shop_cancel":
+      return settle(env, uid, target, "shop_cancelled");
+    case "shop_deals":
+      check(text(shop));
+      return (
+        await q(
+          "SELECT d.id,d.business,d.details,d.stock,a.details AS store FROM deals d JOIN applications a ON a.id=d.business JOIN memberships m ON m.business=d.business WHERE m.profile=? AND d.business=? AND d.ended=0 AND d.ends>? ORDER BY d.ends LIMIT 200",
+          uid,
+          shop,
+          Date.now(),
+        ).all<any>()
+      ).results.map(present);
     case "applications": {
       check(!review || user.is_admin, 403);
       return (
@@ -200,13 +261,24 @@ export async function execute(
     }
     case "apply_business": {
       check(details);
+      application(details);
       const id = crypto.randomUUID();
+      const recent = await q(
+        "SELECT count(*) AS n FROM applications WHERE applicant=? AND submitted>?",
+        uid,
+        new Date(Date.now() - 86400000).toISOString(),
+      ).first<{ n: number }>();
+      check(recent!.n < 5, 429, "submission_limit");
+      const saved = application({
+        ...details,
+        logo: await keep(env, details.logo, 90000),
+      });
       try {
         const r = await q(
           "INSERT INTO applications(id,applicant,details,submitted) SELECT ?,?,?,? WHERE (SELECT count(*) FROM applications WHERE applicant=? AND submitted>?)<5",
           id,
           uid,
-          application(details),
+          saved,
           new Date().toISOString(),
           uid,
           new Date(Date.now() - 86400000).toISOString(),
@@ -278,34 +350,63 @@ export async function execute(
       }));
     case "publish_deal": {
       check(details && text(shop) && (!target || text(target)));
-      const data = listing(details),
-        ends = Date.parse(details.ends);
+      listing(details);
       const access =
         "SELECT 1 FROM memberships m JOIN active_shops b ON b.id=m.business WHERE m.profile=? AND m.business=?";
-      const r = target
-        ? await q(
-            "UPDATE deals SET details=?,ends=? WHERE id=? AND business=? AND ended=0 AND ends>? AND EXISTS (" +
-              access +
-              ")",
-            data,
-            ends,
-            target,
-            shop,
-            Date.now(),
-            uid,
-            shop,
-          ).run()
-        : await q(
-            "INSERT INTO deals(id,business,details,ends) SELECT ?,?,?,? WHERE EXISTS (" +
-              access +
-              ")",
-            crypto.randomUUID(),
-            shop,
-            data,
-            ends,
-            uid,
-            shop,
-          ).run();
+      check(await q(access, uid, shop).first(), 403);
+      const now = Date.now(),
+        ends = Date.parse(details.ends);
+      if (target) {
+        const old = await q(
+          "SELECT json_extract(details,'$.photo') AS photo,stock FROM deals WHERE id=? AND business=?",
+          target,
+          shop,
+        ).first<any>();
+        check(old && (old.stock === null) === (details.stock === null), 403);
+        // Apply the change staff made, so reservations since the form opened still count.
+        const change = details.stock === null ? 0 : details.stock - body.seen;
+        check(Number.isInteger(change));
+        const data = listing({
+          ...details,
+          photo: await keep(env, details.photo, 400000, old.photo),
+        });
+        const r = await q(
+          "UPDATE deals SET details=?,ends=?,stock=stock+? WHERE id=? AND business=? AND ended=0 AND ends>? AND (stock IS NULL OR stock+?>=0)",
+          data,
+          ends,
+          change,
+          target,
+          shop,
+          now,
+          change,
+        ).run();
+        check(r.meta.changes, 409, "stock_changed");
+        return true;
+      }
+      const recent = await q(
+        "SELECT count(*) AS n FROM deals WHERE business=? AND created>?",
+        shop,
+        now - 3600000,
+      ).first<{ n: number }>();
+      check(recent!.n < 40, 429, "slow_down");
+      check(details.photo, 400, "bad_photo");
+      const data = listing({
+        ...details,
+        photo: await keep(env, details.photo, 400000),
+      });
+      const r = await q(
+        "INSERT INTO deals(id,business,details,ends,stock,created) SELECT ?,?,?,?,?,? WHERE EXISTS (" +
+          access +
+          ")",
+        crypto.randomUUID(),
+        shop,
+        data,
+        ends,
+        details.stock,
+        now,
+        uid,
+        shop,
+      ).run();
       check(r.meta.changes, 403);
       return true;
     }

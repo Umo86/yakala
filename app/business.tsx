@@ -74,7 +74,7 @@ export default function Business({
       await load();
     } catch (e: any) {
       setError(
-        e.code === "duplicate"
+        e.message === "duplicate" || e.code === "duplicate"
           ? "duplicate"
           : e.message === "submission_limit"
             ? "limit"
@@ -238,7 +238,10 @@ export default function Business({
               {visible.map((row) => (
                 <article key={row.id + row.status} className="shop">
                   <div className="row">
-                    {row.logo?.startsWith("data:image/webp;base64,") ? (
+                    {row.logo &&
+                    /^(data:image\/webp;base64,|\/api\/photo\/)/.test(
+                      row.logo,
+                    ) ? (
                       <img width="60" height="60" alt="" src={row.logo} />
                     ) : (
                       <Store />

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, Plus } from "lucide-react";
 import { categories } from "../lib/business";
 import { Deal } from "../lib/catalog";
 import { EditShop } from "./vendors";
-import { db } from "./account";
+import { db, problem } from "./account";
+import Counter from "./counter";
 import {
   shops,
   Shop,
@@ -54,9 +55,24 @@ export default function Post({
     };
   }, []);
   const shop = stores.find((s) => s.id === id);
-  const posts = rows.filter(
-    (d) => d.shopId === id && (db || typeof d.id === "string"),
-  );
+  const [own, setOwn] = useState<Deal[]>([]);
+  const loadOwn = useCallback(async () => {
+    if (!db || !shop) return;
+    const { data } = await db.rpc("shop_deals", { shop: shop.id });
+    if (data) setOwn(data.map((r: any) => convert(r.deal, shop)));
+  }, [shop]);
+  useEffect(() => {
+    setOwn([]);
+    loadOwn();
+  }, [loadOwn]);
+  // The public list hides sold-out deals, but the shop still needs them.
+  const posts = db
+    ? own
+    : rows.filter((d) => d.shopId === id && typeof d.id === "string");
+  const reload = async () => {
+    await refresh();
+    await loadOwn();
+  };
   async function finish(d: Deal) {
     if (end !== d.id) {
       H(String(d.id));
@@ -67,7 +83,7 @@ export default function Post({
         const { error } = await db.rpc("end_deal", { target: d.id });
         if (error) throw error;
       } else putDemo(getDemo().filter((x) => x.id !== d.id));
-      await refresh();
+      await reload();
       H("");
     } catch {
       F(true);
@@ -110,6 +126,7 @@ export default function Post({
                   {t("post")}
                 </button>
               </div>
+              {db && <Counter key={shop.id} shop={shop.id} changed={reload} />}
               {(!db || shop.role === "owner") && (
                 <EditShop key={shop.id} shop={shop} refresh={refresh} />
               )}
@@ -178,7 +195,7 @@ export default function Post({
               current={edit}
               cancel={() => E(undefined)}
               done={async () => {
-                await refresh();
+                await reload();
                 E(undefined);
               }}
             />
@@ -261,6 +278,7 @@ function Editor({
           shop: shop.id,
           details,
           target: d?.id || null,
+          seen: d?.stock,
         });
         if (error) throw error;
       } else
@@ -273,7 +291,7 @@ function Editor({
       F(
         ["locError", "imageError", "invalidDeal"].includes(e.message)
           ? e.message
-          : "failed",
+          : problem(e),
       );
     } finally {
       B(false);

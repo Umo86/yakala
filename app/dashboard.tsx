@@ -52,7 +52,8 @@ export default function Dashboard({
         </div>
       ) : section === "settings" || section === "bill" ? (
         <article className="info">
-          <h2>{t("trial")}</h2><p>{t("intro")}</p>
+          <h2>{t("trial")}</h2>
+          <p>{t("intro")}</p>
           {t("commission")}
         </article>
       ) : (

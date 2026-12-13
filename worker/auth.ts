@@ -1,0 +1,253 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import type { Config } from "./billing";
+import { check } from "./store";
+import { digest, pick, random, same, sign } from "./secure";
+const MINUTE = 60000,
+  SESSION = 60 * 86400000,
+  CODE_LIFE = 10 * MINUTE;
+
+const cookies = (req: Request) =>
+  new Map(
+    (req.headers.get("cookie") || "").split(/; */).map((c) => {
+      const i = c.indexOf("=");
+      return [c.slice(0, i), c.slice(i + 1)] as const;
+    }),
+  );
+const secure = (req: Request) => new URL(req.url).protocol === "https:";
+// The __Host- prefix needs HTTPS, so plain names are used on local http.
+const named = (req: Request, name: string) =>
+  (secure(req) ? "__Host-" : "") + name;
+const cookie = (req: Request, name: string, value: string, seconds: number) =>
+  named(req, name) +
+  "=" +
+  value +
+  "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
+  seconds +
+  (secure(req) ? "; Secure" : "");
+
+export async function identity(env: Config, req: Request) {
+  const token = cookies(req).get(named(req, "session"));
+  if (!token) return null;
+  const row = await env.DB.prepare(
+    "SELECT profile FROM sessions WHERE hash=? AND expires>?",
+  )
+    .bind(await digest(token), Date.now())
+    .first<{ profile: string }>();
+  return row?.profile ?? null;
+}
+async function start(env: Config, req: Request, email: string) {
+  await env.DB.prepare(
+    "INSERT INTO profiles(id,email) VALUES(?,?) ON CONFLICT(email) DO NOTHING",
+  )
+    .bind(crypto.randomUUID(), email)
+    .run();
+  const token = random(32);
+  await env.DB.prepare(
+    "INSERT INTO sessions(hash,profile,expires) SELECT ?,id,? FROM profiles WHERE email=?",
+  )
+    .bind(await digest(token), Date.now() + SESSION, email)
+    .run();
+  return cookie(req, "session", token, SESSION / 1000);
+}
+
+const letter = {
+  en: {
+    subject: (c: string) => c + " is your Yakala sign-in code",
+    text: (c: string) =>
+      `Your Yakala sign-in code is ${c}. It works for 10 minutes. If you did not ask for it, ignore this email.`,
+  },
+  tr: {
+    subject: (c: string) => "Yakala giriş kodunuz: " + c,
+    text: (c: string) =>
+      `Yakala giriş kodunuz ${c}. Kod 10 dakika geçerlidir. Bu kodu siz istemediyseniz bu e-postayı dikkate almayın.`,
+  },
+};
+function address(value: unknown) {
+  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
+  check(
+    email.length <= 254 &&
+      /^[^\s@<>"(),;:\\]+@[^\s@<>"(),;:\\]+\.[a-z0-9-]{2,}$/.test(email),
+    400,
+    "bad_email",
+  );
+  return email;
+}
+async function sendCode(env: Config, req: Request, body: any) {
+  const email = address(body.email),
+    now = Date.now(),
+    ip = req.headers.get("cf-connecting-ip") || "local",
+    code = pick("0123456789", 6),
+    id = crypto.randomUUID(),
+    local = ["localhost", "127.0.0.1"].includes(new URL(req.url).hostname);
+  check(local || (env.EMAIL && env.EMAIL_FROM), 503, "not_configured");
+  const saved = await env.DB.prepare(
+    `INSERT INTO login_codes(id,email,ip,hash,created) SELECT ?,?,?,?,?
+     WHERE NOT EXISTS (SELECT 1 FROM login_codes WHERE email=? AND created>?)
+     AND (SELECT count(*) FROM login_codes WHERE email=? AND created>?)<5
+     AND (SELECT count(*) FROM login_codes WHERE ip=? AND created>?)<30`,
+  )
+    .bind(
+      id,
+      email,
+      ip,
+      await sign(env.APP_SECRET, "code:" + id + ":" + code),
+      now,
+      email,
+      now - 45000,
+      email,
+      now - 60 * MINUTE,
+      ip,
+      now - 60 * MINUTE,
+    )
+    .run();
+  check(saved.meta.changes, 429, "slow_down");
+  // Only a request to this computer can have a local hostname.
+  if (local) {
+    console.log("Local sign-in code for " + email + ": " + code);
+    return true;
+  }
+  const words = letter[body.lang === "tr" ? "tr" : "en"];
+  await env.EMAIL!.send({
+    to: email,
+    from: { email: env.EMAIL_FROM!, name: "Yakala" },
+    subject: words.subject(code),
+    text: words.text(code),
+  });
+  return true;
+}
+async function verifyCode(env: Config, req: Request, body: any) {
+  const email = address(body.email),
+    code = typeof body.code === "string" ? body.code.replace(/\s/g, "") : "";
+  check(/^\d{6}$/.test(code), 400, "bad_code");
+  // Counting the attempt first means parallel guesses cannot exceed the limit.
+  const row = await env.DB.prepare(
+    `UPDATE login_codes SET attempts=attempts+1 WHERE id=(
+      SELECT id FROM login_codes WHERE email=? ORDER BY created DESC LIMIT 1)
+     AND used=0 AND attempts<5 AND created>? RETURNING id,hash`,
+  )
+    .bind(email, Date.now() - CODE_LIFE)
+    .first<{ id: string; hash: string }>();
+  check(row, 400, "bad_code");
+  check(
+    same(row.hash, await sign(env.APP_SECRET, "code:" + row.id + ":" + code)),
+    400,
+    "bad_code",
+  );
+  const spent = await env.DB.prepare(
+    "UPDATE login_codes SET used=1 WHERE id=? AND used=0",
+  )
+    .bind(row.id)
+    .run();
+  check(spent.meta.changes, 400, "bad_code");
+  return Response.json(true, {
+    headers: { "set-cookie": await start(env, req, email) },
+  });
+}
+
+const googleKeys = createRemoteJWKSet(
+  new URL("https://www.googleapis.com/oauth2/v3/certs"),
+);
+async function google(env: Config, req: Request, callback: boolean) {
+  check(
+    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET,
+    503,
+    "not_configured",
+  );
+  const url = new URL(req.url),
+    redirect = url.origin + "/api/auth/google/callback";
+  if (!callback) {
+    const state = random(24);
+    const go = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+    go.search = new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID,
+      redirect_uri: redirect,
+      response_type: "code",
+      scope: "openid email",
+      state: await digest("state:" + state),
+      nonce: await digest("nonce:" + state),
+      prompt: "select_account",
+    }).toString();
+    return new Response(null, {
+      status: 302,
+      headers: {
+        location: go.toString(),
+        "set-cookie": cookie(req, "oauth", state, 600),
+      },
+    });
+  }
+  const headers = new Headers({ location: url.origin + "/?signin=failed" });
+  headers.append("set-cookie", cookie(req, "oauth", "", 0));
+  try {
+    const state = cookies(req).get(named(req, "oauth"));
+    check(
+      state &&
+        same(
+          url.searchParams.get("state") || "",
+          await digest("state:" + state),
+        ),
+    );
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      body: new URLSearchParams({
+        code: url.searchParams.get("code") || "",
+        client_id: env.GOOGLE_CLIENT_ID,
+        client_secret: env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: redirect,
+        grant_type: "authorization_code",
+      }),
+    });
+    check(res.ok);
+    const { id_token } = (await res.json()) as { id_token: string };
+    const { payload } = await jwtVerify(id_token, googleKeys, {
+      issuer: ["https://accounts.google.com", "accounts.google.com"],
+      audience: env.GOOGLE_CLIENT_ID,
+      algorithms: ["RS256"],
+      requiredClaims: ["exp", "email"],
+    });
+    check(
+      payload.email_verified === true &&
+        payload.nonce === (await digest("nonce:" + state)),
+    );
+    headers.append("set-cookie", await start(env, req, address(payload.email)));
+    headers.set("location", url.origin + "/");
+  } catch (e) {
+    if (!(e instanceof Response)) console.error("Google sign-in failed", e);
+  }
+  return new Response(null, { status: 302, headers });
+}
+export async function auth(
+  env: Config,
+  req: Request,
+  action: string,
+  body: any,
+) {
+  switch (req.method + " " + action) {
+    case "GET google":
+      return google(env, req, false);
+    case "GET google/callback":
+      return google(env, req, true);
+    case "POST code":
+      return sendCode(env, req, body);
+    case "POST verify":
+      return verifyCode(env, req, body);
+    case "POST logout": {
+      const token = cookies(req).get(named(req, "session"));
+      if (token)
+        await env.DB.prepare("DELETE FROM sessions WHERE hash=?")
+          .bind(await digest(token))
+          .run();
+      return Response.json(true, {
+        headers: { "set-cookie": cookie(req, "session", "", 0) },
+      });
+    }
+    default:
+      check(false, 404);
+  }
+}
+export async function tidy(db: D1Database, now: number) {
+  await db
+    .prepare("DELETE FROM login_codes WHERE created<?")
+    .bind(now - 120 * MINUTE)
+    .run();
+  await db.prepare("DELETE FROM sessions WHERE expires<?").bind(now).run();
+}

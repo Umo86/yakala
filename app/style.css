@@ -1245,3 +1245,235 @@ button:hover .emblem {
     max-width: 128px;
   }
 }
+
+.signIn label {
+  display: block;
+  font-weight: 700;
+  margin-top: 14px;
+}
+.signIn .row {
+  justify-content: center;
+  font-weight: 650;
+}
+.codeInput {
+  font-size: 26px;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+.panel [role="alert"],
+.bookings [role="alert"] {
+  color: #962c2c;
+  background: #fff0ef;
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-top: 10px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.reserveBox {
+  border-top: 1px solid var(--line);
+  padding: 14px 0 4px;
+}
+.reserveBox .row span {
+  margin-right: auto;
+  font-weight: 700;
+}
+.reserveBox .row button {
+  width: 44px;
+  border: 1px solid #aebeb6;
+  border-radius: 50%;
+  font-size: 22px;
+}
+.reserveBox output {
+  min-width: 34px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 19px;
+}
+.reserveBox p {
+  margin-top: 8px;
+}
+.bookings {
+  max-width: 860px;
+}
+.bookings .empty {
+  padding: 40px 0;
+}
+.bookings .notice {
+  background: #e0f2e8;
+  color: #12482f;
+  padding: 14px 18px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+.bookings .warn {
+  background: #fff1dc;
+  color: #7c3a06;
+}
+.ticket {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin-bottom: 20px;
+}
+.ticketCode {
+  background: #064536;
+  padding: 26px;
+  text-align: center;
+}
+.ticketCode img {
+  border-radius: 14px;
+  background: white;
+  margin: auto;
+}
+.ticketCode p {
+  color: #d9eee4;
+  margin-top: 12px;
+}
+.shortCode {
+  color: #cff88c;
+  font-size: 30px;
+  letter-spacing: 0.1em;
+}
+.ticketInfo {
+  padding: 22px 26px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.ticketInfo a.primary {
+  min-height: 46px;
+  font-weight: 650;
+  margin-top: 6px;
+}
+.ticketInfo .danger {
+  color: #962c2c;
+  background: #fff0ef;
+  border-radius: 20px;
+  padding: 8px 14px;
+}
+.countdown {
+  display: grid;
+  gap: 2px;
+}
+.countdown strong {
+  font-size: 32px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+.countdown.soon strong {
+  color: #a8390c;
+}
+.total strong {
+  font-size: 21px;
+  color: var(--green);
+  margin-left: 6px;
+}
+.pastRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px 12px 12px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+}
+.pastRow img {
+  width: 68px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.pastRow .badge,
+.orderRow .badge {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.badge.st_expired,
+.badge.st_no_show {
+  background: #fff0ef;
+  color: #962c2c;
+}
+.badge.st_cancelled,
+.badge.st_shop_cancelled {
+  background: #edf0ee;
+  color: #4b5a52;
+}
+.scanButton {
+  width: 100%;
+  min-height: 60px;
+  font-size: 18px;
+}
+.codeForm input {
+  flex: 1 1 190px;
+  width: auto;
+}
+.codeForm button {
+  border: 1px solid #aebeb6;
+  border-radius: 24px;
+  padding: 0 20px;
+}
+.scanner video {
+  width: 100%;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: 16px;
+  background: #0b1f18;
+}
+.handover {
+  border: 2px solid var(--green);
+  border-radius: 18px;
+  padding: 18px;
+  margin: 16px 0;
+}
+.handover .badge {
+  margin: 0;
+}
+.wideAction {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 14px;
+}
+.orderRow {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.orderRow strong {
+  letter-spacing: 0.06em;
+  min-width: 76px;
+}
+.orderRow span:last-child {
+  margin-left: auto;
+  font-size: 13px;
+}
+.counter summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-top: 14px;
+  font-weight: 650;
+}
+@media (max-width: 720px) {
+  .ticket {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ticketInfo {
+    padding: 18px;
+  }
+}
+
+.wide.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+  font-weight: 650;
+}

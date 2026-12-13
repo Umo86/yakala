@@ -1,42 +1,11 @@
 import { test, expect, vi } from "vitest";
-import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
-import { execute, trial, market } from "../worker/store";
+import { trial, market } from "../worker/store";
 import { billing, webhook } from "../worker/billing";
 import worker from "../worker/index";
 import { sample } from "../lib/business";
+import { setup, webp } from "./setup.mjs";
 
-function setup() {
-  const sql = new DatabaseSync(":memory:");
-  sql.exec(readFileSync("migrations/0001_yakala.sql", "utf8"));
-  sql.exec(readFileSync("migrations/0002_card_trial.sql", "utf8"));
-  sql.exec(
-    "INSERT INTO profiles VALUES('owner','owner@example.invalid',0),('other','other@example.invalid',0),('admin','admin@example.invalid',1)",
-  );
-  const DB = {
-    prepare(query) {
-      const stmt = sql.prepare(query);
-      return {
-        bind(...args) {
-          return {
-            run: () => ({ meta: stmt.run(...args) }),
-            first: (key) => {
-              const row = stmt.get(...args);
-              return key ? row[key] : row;
-            },
-            all: () => ({ results: stmt.all(...args) }),
-          };
-        },
-      };
-    },
-  };
-  return {
-    sql,
-    DB,
-    call: (user, action, body = {}) => execute(DB, user, action, body),
-  };
-}
 test("London calendar trial clamps month end and observes BST", () => {
   expect(new Date(trial(new Date("2026-01-31T10:20:00Z"))).toISOString()).toBe(
     "2026-04-30T09:20:00.000Z",
@@ -81,7 +50,7 @@ test("applications, publishing, expiry, billing and signed events", async () => 
     allergens: "wheat",
     use_by: null,
     best_before: null,
-    photo: "data:image/webp;base64,AAAA",
+    photo: webp,
     lat: 51,
     lng: 0,
   };
@@ -211,12 +180,16 @@ test("applications, publishing, expiry, billing and signed events", async () => 
   expect(await market(DB)).toHaveLength(0);
   sql.close();
 });
-test("private endpoints reject missing Access identity", async () => {
+test("private endpoints reject visitors who are signed out", async () => {
   const origin = "https://example.org";
   const res = await worker.fetch(
-    new Request(origin + "/api/private/me", {
+    new Request(origin + "/api/private/my_shops", {
       method: "POST",
-      headers: { origin, "content-type": "application/json" },
+      headers: {
+        origin,
+        "content-type": "application/json",
+        "content-length": "2",
+      },
       body: "{}",
     }),
     {},

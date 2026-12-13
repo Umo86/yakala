@@ -15,6 +15,7 @@ export type Shop = {
   address: string;
   hours: string;
   postcode: string;
+  pic?: number;
 };
 export const centres = [
   { lat: 51.577, lng: -0.098 },
@@ -132,9 +133,17 @@ export async function shops(): Promise<Shop[]> {
   if (error) throw error;
   return data;
 }
+// Which shop icon to show when there is no logo.
+const icons: Record<string, number> = { bakery: 0, grocery: 2, food: 3 };
 export function convert(d: any, s: Shop): Deal {
+  const day = london().slice(0, 10),
+    from = london(new Date(d.starts)),
+    to = london(new Date(d.ends)),
+    today = from.startsWith(day) && to.startsWith(day);
   return {
     ...d,
+    pic: s.pic ?? icons[s.category || ""] ?? -1,
+    today,
     shop: s.name,
     logo: s.logo,
     bio: s.bio,
@@ -148,7 +157,9 @@ export function convert(d: any, s: Shop): Deal {
     offer: d.stock === null,
     stock: d.stock ?? 0,
     discount: Math.round(100 - (100 * d.price) / d.original),
-    time: windowText(d.starts, d.ends),
+    time: today
+      ? from.slice(11) + " – " + to.slice(11)
+      : windowText(d.starts, d.ends),
     end: Date.parse(d.ends),
     distance: centres.map((p) => distances(d, p)),
   };

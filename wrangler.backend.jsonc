@@ -1,13 +1,9 @@
 {
-  "name": "yakala",
+  "name": "yakala-app",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "./out",
-    "run_worker_first": [
-      "/api/*"
-    ]
-  },
+  "assets": { "directory": "./out", "run_worker_first": ["/api/*"] },
+  "triggers": { "crons": ["* * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -15,9 +11,10 @@
       "database_id": "local-yakala"
     }
   ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "yakala-media" }],
+  "send_email": [{ "name": "EMAIL" }],
   "vars": {
     "STRIPE_PRICE": "price_1Um1muRpfc7S9gNw1O1XOK83",
-    "ACCESS_TEAM": "",
-    "ACCESS_AUD": ""
+    "EMAIL_FROM": ""
   }
 }

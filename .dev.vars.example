@@ -1,2 +1,6 @@
+# Random text of at least 32 characters. Signs QR codes and sign-in codes.
+APP_SECRET=""
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
 STRIPE_SECRET_KEY=""
 STRIPE_WEBHOOK_SECRET=""

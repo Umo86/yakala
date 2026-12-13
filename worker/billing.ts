@@ -2,8 +2,12 @@ import Stripe from "stripe";
 import { check, trial } from "./store";
 export type Config = {
   DB: D1Database;
-  ACCESS_TEAM: string;
-  ACCESS_AUD: string;
+  MEDIA: R2Bucket;
+  EMAIL?: SendEmail;
+  EMAIL_FROM?: string;
+  APP_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   STRIPE_PRICE: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
