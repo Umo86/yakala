@@ -7,6 +7,7 @@ export type Notice = {
     deal?: string;
     note?: string;
     time?: number;
+    business?: string;
   };
   created: number;
   seen: number;

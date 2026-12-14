@@ -6,7 +6,13 @@ for (const width of [375, 1280])
       page.getByRole("button", { name, exact: true }).click({ timeout: 4000 });
     await page.goto("/");
     await click("List your business");
-    await click("New application");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Free. No commission. Takes two minutes.",
+    );
+    await page
+      .getByRole("button", { name: "List my business" })
+      .first()
+      .click();
     await click("Use sample details");
     await page.getByLabel("Logo (optional)").setInputFiles("public/192.png");
     await expect(page.locator(".shop img")).toBeVisible();
@@ -19,8 +25,9 @@ for (const width of [375, 1280])
     ).toBe(width);
     await click("Submit for review");
     await expect(page.locator(".pending")).toBeVisible();
-    await page.reload();
+    await page.goto("/");
     await click("List your business");
+    await click("My applications");
     await click("Review applications");
     await click("Reject");
     await expect(

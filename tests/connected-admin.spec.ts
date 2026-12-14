@@ -193,7 +193,9 @@ test("follow, get an alert, and be looked after by an admin", async ({
   await expect(admin.getByText("Active strikes: 0")).toBeVisible();
 
   await admin.getByRole("button", { name: "Businesses", exact: true }).click();
-  await expect(admin.locator("article")).toHaveCount(6);
+  await expect(
+    admin.locator("article").filter({ hasText: "owner@yakala.test" }),
+  ).toHaveCount(6);
   await admin.screenshot({ path: "test-results/a-shops.png" });
   await admin
     .locator(".sections")

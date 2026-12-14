@@ -46,6 +46,7 @@ import Inbox from "./inbox";
 import { Invitations } from "./tools";
 import { keepReferral, Perks, Privacy, ShopReviews } from "./perks";
 import { Bell } from "lucide-react";
+import { Join, keepShopInvite, Unclaimed, type Start } from "./growth";
 import Legal, { PaperLinks, papers } from "./legal";
 import { ReportProblem } from "./safety";
 import { Countdown, Share, Wishes } from "./daily";
@@ -96,7 +97,10 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
   useEffect(() => {
     A(areas[Number(localStorage.area)] ? Number(localStorage.area) : 0);
     F(JSON.parse(localStorage.favorites || "[]"));
-    if (db) keepReferral();
+    if (db) {
+      keepReferral();
+      keepShopInvite();
+    }
     if (new URLSearchParams(location.search).get("signin") === "failed") {
       history.replaceState(null, "", location.pathname + location.hash);
       setFailedSign(true);
@@ -123,7 +127,12 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
   }, []);
   const shopRoute = route.startsWith("#shop/"),
     all = route === "#shops",
-    paper = papers.find((k) => route === "#" + k);
+    paper = papers.find((k) => route === "#" + k),
+    joining = route === "#business" || route.startsWith("#claim/");
+  // The application an owner is about to fill in, kept while they sign in.
+  const [starting, setStarting] = useState<Start | null>(null),
+    [signFirst, setSignFirst] = useState(false),
+    [desk, setDesk] = useState({ shop: "", report: false });
   const visit = (d: Deal) => {
     M("");
     R("");
@@ -442,9 +451,31 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
         )}
         {paper && !role ? (
           <Legal name={paper} back={() => go("discover")} />
+        ) : joining && !role ? (
+          <Join
+            claim={route.startsWith("#claim/") ? route.slice(7) : ""}
+            back={() => go("discover")}
+            mine={
+              !db || account.uid
+                ? () => {
+                    setStarting(null);
+                    R("apply");
+                  }
+                : null
+            }
+            start={(details) => {
+              setStarting(details);
+              if (db && !account.uid) {
+                setSignFirst(true);
+                M("account");
+              } else R("apply");
+            }}
+          />
         ) : role === "post" ? (
           <Post
-            key={account.uid}
+            key={account.uid + desk.shop + desk.report}
+            first={desk.shop}
+            report={desk.report}
             mode={role}
             rows={active}
             refresh={refresh}
@@ -459,6 +490,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
             admin={account.assigned.includes("admin")}
             back={() => go("discover")}
             navigate={R}
+            first={role === "apply" ? starting : null}
           />
         ) : role === "inbox" ? (
           account.uid ? (
@@ -471,7 +503,13 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               place={place}
               open={(n) => {
                 if (n.data.deal) location.hash = "deal/" + n.data.deal;
-                else if (/^(shop_approved|removed|review)$/.test(n.kind))
+                else if (n.data.business) {
+                  setDesk({
+                    shop: n.data.business,
+                    report: n.kind === "month",
+                  });
+                  R("post");
+                } else if (/^(shop_approved|removed|review)$/.test(n.kind))
                   R("post");
                 else if (/^(reward|ref_slot|ref_pardon)$/.test(n.kind))
                   R("perks");
@@ -555,6 +593,13 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   expand={() => {}}
                 />
                 {!visibleGroups.length && <p>{t("none")}</p>}
+                {db && (
+                  <Unclaimed
+                    open={(id) => {
+                      location.hash = "claim/" + id;
+                    }}
+                  />
+                )}
               </>
             )}
             {home && (told === "accountGone" || told === "dealGone") && (
@@ -781,7 +826,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
             )}
             <footer>
               <button
-                onClick={() => (db && !account.uid ? M("account") : R("apply"))}
+                onClick={() => {
+                  location.hash = "business";
+                }}
               >
                 {t("join")}
                 <ChevronRight />
@@ -800,10 +847,14 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
         ref={dialog}
         onCancel={() => {
           setResume(false);
+          setSignFirst(false);
           M("");
         }}
         onClick={(e) => {
-          if (e.target === dialog.current) M("");
+          if (e.target === dialog.current) {
+            setSignFirst(false);
+            M("");
+          }
         }}
       >
         <div className="panel">
@@ -812,7 +863,10 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
             <button
               className="ml-auto"
               aria-label={t("close")}
-              onClick={() => M("")}
+              onClick={() => {
+                setSignFirst(false);
+                M("");
+              }}
             >
               <X />
             </button>
@@ -1007,6 +1061,8 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 await account.reload();
                 setFailedSign(false);
                 M(resume ? "deal" : "");
+                if (signFirst) R("apply");
+                setSignFirst(false);
                 setResume(false);
               }}
               leave={async () => {
@@ -1015,6 +1071,8 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 go("discover");
               }}
               open={(r) => {
+                setStarting(null);
+                setDesk({ shop: "", report: false });
                 R(r);
                 M("");
               }}

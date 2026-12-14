@@ -70,6 +70,7 @@ test("an owner uses the optional business tools", async ({
 
   // The form offers the extras.
   await owner.getByRole("button", { name: "Post a deal" }).first().click();
+  await owner.getByText("More options", { exact: true }).click();
   for (const name of ["Surprise bag", "Automatic price drops", "Publish later"])
     await owner.getByLabel(name, { exact: true }).check();
   await expect(owner.getByLabel("Lowest price (£)")).toBeVisible();

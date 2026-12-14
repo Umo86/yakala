@@ -12,6 +12,9 @@ type Settings = {
   want_reminders: number;
   want_shops: number;
   want_searches: number;
+  want_orders: number;
+  want_tips: number;
+  runs_shop: number;
   follows: { id: string; name: string }[];
   searches: {
     id: string;
@@ -122,20 +125,25 @@ export default function Inbox({
           )}
           <details>
             <summary>{t("chooseAlerts")}</summary>
-            {(["want_reminders", "want_shops", "want_searches"] as const).map(
-              (k) => (
-                <label className="switch" key={k}>
-                  <input
-                    type="checkbox"
-                    checked={!!settings[k]}
-                    onChange={(e) =>
-                      save("set_alerts", { [k]: e.target.checked })
-                    }
-                  />
-                  {t(k)}
-                </label>
-              ),
-            )}
+            {(
+              [
+                "want_reminders",
+                "want_shops",
+                "want_searches",
+                ...(settings.runs_shop ? ["want_orders", "want_tips"] : []),
+              ] as ("want_reminders" | "want_orders")[]
+            ).map((k) => (
+              <label className="switch" key={k}>
+                <input
+                  type="checkbox"
+                  checked={!!settings[k]}
+                  onChange={(e) =>
+                    save("set_alerts", { [k]: e.target.checked })
+                  }
+                />
+                {t(k)}
+              </label>
+            ))}
             <FlashNear
               near={near}
               place={place}

@@ -36,6 +36,21 @@ async function subscription(api: Stripe, customer: string, price: string) {
       s.items.data.some((i) => i.price.id === price),
   );
 }
+/** Takes one month's price off the next bill. Stripe ignores a repeat for the same shop. */
+export async function creditMonth(env: Config, customer: string, from: string) {
+  const api = client(env);
+  const price = await api.prices.retrieve(env.STRIPE_PRICE);
+  check(price.unit_amount, 503);
+  await api.customers.createBalanceTransaction(
+    customer,
+    {
+      amount: -price.unit_amount,
+      currency: price.currency,
+      description: "Free month for inviting a shop to Yakala",
+    },
+    { idempotencyKey: "free-month-" + from },
+  );
+}
 export async function billing(
   env: Config,
   uid: string,

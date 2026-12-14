@@ -27,6 +27,9 @@ export type Application = Details & {
   reason: string | null;
   submitted: string;
   applicant: string | null;
+  claim?: string;
+  known_phone?: string | null;
+  inviter?: string | null;
 };
 export const sample: Details = {
   name: "Ada Bakery",

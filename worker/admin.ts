@@ -1,5 +1,6 @@
 import type { Config } from "./billing";
 import { check } from "./store";
+import { categories } from "../lib/business";
 const DAY = 86400000;
 const id = (x: unknown): x is string =>
   typeof x === "string" && x.length > 0 && x.length < 80;
@@ -90,6 +91,72 @@ export async function admin(
           like,
         ).all()
       ).results;
+    case "admin_prospects":
+      return (
+        await q(
+          "SELECT id,details,shown,claimed FROM prospects WHERE json_extract(details,'$.name') LIKE ?1 ESCAPE '\\' OR json_extract(details,'$.postcode') LIKE ?1 ESCAPE '\\' ORDER BY claimed IS NOT NULL,created DESC LIMIT 200",
+          like,
+        ).all<any>()
+      ).results.map(({ details, ...r }) => ({ ...JSON.parse(details), ...r }));
+    case "admin_add_prospect": {
+      const d = body.details || {};
+      const word = (k: string, min: number, max: number) => {
+        const v = typeof d[k] === "string" ? d[k].trim() : "";
+        check(v.length >= min && v.length <= max);
+        return v;
+      };
+      const details = {
+        name: word("name", 2, 90),
+        category: word("category", 1, 20),
+        address: word("address", 5, 180),
+        postcode: word("postcode", 5, 10)
+          .toUpperCase()
+          .replace(/\s/g, "")
+          .replace(/(.{3})$/, " $1"),
+        phone: word("phone", 0, 24).replace(/[\s()-]/g, ""),
+        hours: word("hours", 0, 350),
+      };
+      check(
+        categories.includes(details.category) &&
+          /^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/.test(details.postcode) &&
+          (!details.phone || /^([+]44|0)\d{9,10}$/.test(details.phone)),
+      );
+      const taken = await q(
+        "SELECT 1 FROM applications WHERE status<>'rejected' AND lower(json_extract(details,'$.name'))=lower(?1) AND json_extract(details,'$.postcode')=?2 UNION ALL SELECT 1 FROM prospects WHERE lower(json_extract(details,'$.name'))=lower(?1) AND json_extract(details,'$.postcode')=?2",
+        details.name,
+        details.postcode,
+      ).first();
+      check(!taken, 409, "duplicate");
+      return change(
+        ["SELECT ? AS label", details.name],
+        q(
+          "INSERT INTO prospects(id,details,created) VALUES(?,?,?)",
+          crypto.randomUUID(),
+          JSON.stringify(details),
+          now,
+        ),
+      );
+    }
+    case "admin_show_prospect":
+      check(id(target) && typeof body.on === "boolean");
+      return change(
+        [
+          "SELECT json_extract(details,'$.name') AS label FROM prospects WHERE id=? AND claimed IS NULL AND shown<>?",
+          target,
+          +body.on,
+        ],
+        q("UPDATE prospects SET shown=? WHERE id=?", +body.on, target),
+      );
+    case "admin_drop_prospect":
+      check(id(target));
+      return change(
+        [
+          "SELECT json_extract(details,'$.name') AS label FROM prospects WHERE id=?",
+          target,
+        ],
+        q("UPDATE applications SET claim=NULL WHERE claim=?", target),
+        q("DELETE FROM prospects WHERE id=?", target),
+      );
     case "admin_suspend_shop":
       check(id(target));
       reason();

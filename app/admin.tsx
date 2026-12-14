@@ -3,11 +3,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, Search } from "lucide-react";
 import { db, problem } from "./account";
 import { pounds, useMoment } from "./reservations";
+import { Prospects } from "./growth";
 
 const tabs = [
   "dash",
   "reports",
   "shops",
+  "prospects",
   "customers",
   "appeals",
   "deals",
@@ -36,6 +38,7 @@ export default function Admin({
   const source = {
     dash: "admin_stats",
     shops: "admin_shops",
+    prospects: "admin_prospects",
     customers: "admin_customers",
     deals: "admin_deals",
     reports: "admin_reports",
@@ -73,7 +76,13 @@ export default function Admin({
     return !error;
   };
   const value = data?.tab === tab ? data.value : null;
-  const searchable = ["shops", "customers", "deals", "reviews"].includes(tab);
+  const searchable = [
+    "shops",
+    "prospects",
+    "customers",
+    "deals",
+    "reviews",
+  ].includes(tab);
   const move = (k: string) => {
     setTab(k);
     setSearch("");
@@ -128,12 +137,13 @@ export default function Admin({
       {value && tab === "dash" && (
         <Stats s={value} review={review} move={move} />
       )}
-      {value && searchable && !value.length && (
+      {value && searchable && tab !== "prospects" && !value.length && (
         <p>{t(tab === "customers" && !asked ? "customersHint" : "noMatch")}</p>
       )}
       {value &&
         tab === "shops" &&
         value.map((b: any) => <ShopRow key={b.id} b={b} act={act} />)}
+      {value && tab === "prospects" && <Prospects rows={value} act={act} />}
       {value &&
         tab === "customers" &&
         value.map((c: any) => <CustomerRow key={c.id} c={c} act={act} />)}

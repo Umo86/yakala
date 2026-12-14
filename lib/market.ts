@@ -21,6 +21,8 @@ export type Shop = {
   free_until?: number;
   followers?: number;
   tell?: boolean;
+  nudge?: string;
+  spot?: Point | null;
   features?: string[];
   rule?: { goal: number; reward: string };
   hygiene?: string;

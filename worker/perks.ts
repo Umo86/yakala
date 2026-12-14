@@ -266,7 +266,7 @@ async function everything(env: Config, uid: string, email: string) {
   );
   const [account] = await list(
     ["created", "reservations_paused_until", "extra_reservation_until"],
-    "SELECT email,lang AS language,created,banned_until AS reservations_paused_until,want_reminders,want_shops,want_searches,near_name AS flash_alerts_near,near_lat AS flash_alerts_lat,near_lng AS flash_alerts_lng,ref_code AS referral_code,invited_by IS NOT NULL AS joined_from_a_friend,extra_until AS extra_reservation_until,pardons AS forgiven_pickups_left FROM profiles WHERE id=?",
+    "SELECT email,lang AS language,created,banned_until AS reservations_paused_until,want_reminders,want_shops,want_searches,want_orders,want_tips,near_name AS flash_alerts_near,near_lat AS flash_alerts_lat,near_lng AS flash_alerts_lng,ref_code AS referral_code,invited_by IS NOT NULL AS joined_from_a_friend,extra_until AS extra_reservation_until,pardons AS forgiven_pickups_left FROM profiles WHERE id=?",
   );
   return {
     exported: new Date().toISOString(),
@@ -372,7 +372,7 @@ async function erase(env: Config, user: any, now: number) {
     q("DELETE FROM templates WHERE business IN " + owned, uid),
     q("DELETE FROM invites WHERE business IN " + owned, uid),
     q(
-      "UPDATE businesses SET suspended=1,suspend_reason='Closed by the owner' WHERE id IN " +
+      "UPDATE businesses SET suspended=1,suspend_reason='Closed by the owner',ref_code=NULL WHERE id IN " +
         owned,
       uid,
     ),

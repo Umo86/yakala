@@ -6,6 +6,7 @@ import { expire } from "./reservations";
 import { open } from "./tools";
 import { publicReviews } from "./perks";
 import { deliver, remind, tidyNotices } from "./notices";
+import { claims, giveMonths, nudge, tellMonth } from "./growth";
 async function photo(env: Config, key: string) {
   const file = /^[0-9a-f-]{36}$/.test(key) ? await env.MEDIA.get(key) : null;
   check(file, 404);
@@ -38,6 +39,7 @@ async function handle(req: Request, env: Config, guest: string | null) {
   check(size && Number(size) <= 450000, 413);
   const body = await req.json<any>().catch(() => null);
   check(body && typeof body === "object");
+  if (pathname === "/api/claims") return claims(env.DB, body.id);
   if (pathname === "/api/reviews") return publicReviews(env.DB, body.shop);
   if (pathname.startsWith("/api/auth/"))
     return auth(env, req, pathname.slice(10), body, guest);
@@ -97,6 +99,11 @@ export default {
     await expire(env, now);
     await open(env, now);
     await remind(env, now);
+    if (new Date(now).getUTCMinutes() % 5 === 0) {
+      await nudge(env, now);
+      await giveMonths(env, now);
+    }
+    if (new Date(now).getUTCMinutes() === 0) await tellMonth(env, now);
     await deliver(env);
     if (new Date(now).getUTCMinutes() === 0) {
       await tidy(env.DB, now);

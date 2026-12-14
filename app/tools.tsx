@@ -12,6 +12,7 @@ import { pounds } from "./reservations";
 import { features } from "../lib/features";
 import { foods } from "../lib/business";
 import { StampRule } from "./perks";
+import { Nudge } from "./growth";
 import { london, Shop } from "../lib/market";
 
 /** Owners choose which extras they want. Everything else stays out of the way. */
@@ -79,6 +80,7 @@ export function Features({
             )}
           </div>
         ))}
+        <Nudge shop={shop} change={change} />
         <p>{t("followerCount", { n: shop.followers || 0 })}</p>
         {error && <p role="alert">{t(error)}</p>}
       </div>

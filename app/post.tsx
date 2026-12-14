@@ -10,6 +10,7 @@ import { Features, Sales, Staff, Templates } from "./tools";
 import { useMoment } from "./reservations";
 import { ReviewDesk } from "./perks";
 import { MostWanted } from "./daily";
+import { InviteShop, MonthReport, PostAgain } from "./growth";
 import {
   shops,
   Shop,
@@ -29,7 +30,11 @@ export default function Post({
   refresh,
   view,
   mode,
+  first,
+  report,
 }: {
+  first: string;
+  report: boolean;
   rows: Deal[];
   back: () => void;
   refresh: () => Promise<void>;
@@ -53,7 +58,7 @@ export default function Post({
       .then((list) => {
         if (live) {
           S(list);
-          I(list[0]?.id || "");
+          I((list.find((s) => s.id === first) || list[0])?.id || "");
         }
       })
       .catch(() => F(true))
@@ -81,6 +86,24 @@ export default function Post({
     await refresh();
     await loadOwn();
   };
+  /** Opens the form filled in from an earlier deal, starting now. */
+  function adapt(r: any) {
+    const now = Date.now(),
+      // Last-chance stock posted again should not stay up for days.
+      length = r.stock === null ? r.length : Math.min(r.length, 720);
+    setDraft(
+      convert(
+        {
+          ...r,
+          starts: new Date(now).toISOString(),
+          ends: new Date(now + length * 60000).toISOString(),
+        },
+        shop!,
+      ),
+    );
+    E(null);
+    window.scrollTo(0, 0);
+  }
   async function finish(d: Deal) {
     if (end !== d.id) {
       H(String(d.id));
@@ -149,26 +172,21 @@ export default function Post({
                   {t("shopSuspended")} {shop.suspended}
                 </p>
               )}
+              {db && (
+                <PostAgain
+                  key={"again-" + shop.id}
+                  shop={shop}
+                  count={own}
+                  pick={adapt}
+                />
+              )}
               {db && shop.features?.includes("templates") && (
                 <Templates
                   key={"templates-" + shop.id}
                   shop={shop}
                   count={kept}
                   posted={reload}
-                  adapt={(r) => {
-                    const now = Date.now();
-                    setDraft(
-                      convert(
-                        {
-                          ...r,
-                          starts: new Date(now).toISOString(),
-                          ends: new Date(now + r.length * 60000).toISOString(),
-                        },
-                        shop,
-                      ),
-                    );
-                    E(null);
-                  }}
+                  adapt={adapt}
                 />
               )}
               {db && <MostWanted key={"wanted-" + shop.id} shop={shop} />}
@@ -176,6 +194,12 @@ export default function Post({
               {db && shop.role === "owner" && (
                 <>
                   <Sales key={"sales-" + shop.id} shop={shop} />
+                  <MonthReport
+                    key={"month-" + shop.id}
+                    shop={shop}
+                    opened={report}
+                  />
+                  <InviteShop key={"invite-" + shop.id} shop={shop} />
                   <Staff key={"staff-" + shop.id} shop={shop} />
                   <Features
                     key={"features-" + shop.id}
@@ -338,15 +362,20 @@ function Editor({
     !!had || !!shop.features?.includes(name);
   const waiting = !!current && current.opens! > Date.now();
   const t = useTranslations(),
-    [bag, setBag] = useState(!!d?.bag),
-    [drop, setDrop] = useState(!!d?.drop),
+    [bag, setBag] = useState(!!d?.bag && can("bags", current?.bag)),
+    [drop, setDrop] = useState(!!d?.drop && can("drops", current?.drop)),
     [flash, setFlash] = useState(!!d?.flash && can("flash", current?.flash)),
     [later, setLater] = useState(waiting),
     [photo, P] = useState(d?.photo || (!db ? "/0.webp" : "")),
     [busy, B] = useState(false),
     [error, F] = useState(""),
     [offer, O] = useState(!!d?.offer),
-    [cat, C] = useState(d?.category || "bakery");
+    [cat, C] = useState(
+      d?.category ||
+        (categories.includes(shop.category || "") ? shop.category! : "bakery"),
+    ),
+    // Everything in here already has a sensible answer.
+    [more, setMore] = useState(!!current);
   const [start] = useState(london()),
     [end] = useState(london(new Date(Date.now() + 7200000)));
   async function save(form: HTMLFormElement) {
@@ -379,9 +408,10 @@ function Editor({
         throw Error("invalidDeal");
       if (!photo) throw Error("imageError");
       const coords = db
-        ? await lookup(shop.postcode).catch(() => {
+        ? shop.spot ||
+          (await lookup(shop.postcode).catch(() => {
             throw Error("locError");
-          })
+          }))
         : centres[
             shop.postcode.includes("N22")
               ? 1
@@ -453,42 +483,15 @@ function Editor({
         e.preventDefault();
         save(e.currentTarget);
       }}
+      onInvalidCapture={(e) => {
+        if ((e.target as Element).closest(".moreOptions")) setMore(true);
+      }}
     >
       <h2>{shop.name}</h2>
       <p>
         {shop.address} · {shop.postcode}
       </p>
       <fieldset disabled={busy}>
-        <label>
-          {t("dealType")}
-          <select
-            disabled={!!current}
-            value={offer ? "offer" : "stock"}
-            onChange={(e) => O(e.target.value === "offer")}
-          >
-            <option value="stock">{t("last")}</option>
-            <option value="offer">{t("offers")}</option>
-          </select>
-        </label>
-        <label>
-          {t("category")}
-          <select value={cat} onChange={(e) => C(e.target.value)}>
-            {categories.map((k) => (
-              <option key={k} value={k}>
-                {t(k)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("title")}
-          <input
-            name="title"
-            required
-            maxLength={100}
-            defaultValue={d?.title || ""}
-          />
-        </label>
         <label>
           {t("image")}
           <input
@@ -530,6 +533,15 @@ function Editor({
         {photo && (
           <img className="productPreview" src={photo} alt={t("image")} />
         )}
+        <label>
+          {t("title")}
+          <input
+            name="title"
+            required
+            maxLength={100}
+            defaultValue={d?.title || ""}
+          />
+        </label>
         <div className="pair">
           {["original", "discounted"].map((k, i) => (
             <label key={k}>
@@ -546,44 +558,51 @@ function Editor({
             </label>
           ))}
         </div>
+        <div className="row chips">
+          {[30, 50, 70].map((n) => (
+            <button
+              type="button"
+              className="period"
+              key={n}
+              aria-label={t("takeOff", { n })}
+              onClick={(e) => {
+                const box = e.currentTarget.form!.elements,
+                  was = box.namedItem("original") as HTMLInputElement,
+                  now = box.namedItem("price") as HTMLInputElement;
+                if (+was.value > 0)
+                  now.value = (
+                    Math.round(+was.value * (100 - n)) / 100
+                  ).toFixed(2);
+                else was.focus();
+              }}
+            >
+              −{n}%
+            </button>
+          ))}
+        </div>
         {!offer && (
-          <div className="pair">
-            <label>
-              {t("quantity")}
-              <input
-                name="stock"
-                type="number"
-                min="1"
-                max="9999"
-                required
-                defaultValue={d?.stock || 1}
-              />
-            </label>
-            <label>
-              {t("window")}
-              <input
-                name="minutes"
-                type="number"
-                min="1"
-                max="1440"
-                required
-                defaultValue={d?.minutes || 60}
-              />
-            </label>
-          </div>
+          <label>
+            {t("quantity")}
+            <input
+              name="stock"
+              type="number"
+              min="1"
+              max="9999"
+              required
+              defaultValue={d?.stock || 1}
+            />
+          </label>
         )}
-        {!offer && can("bags", current?.bag) && (
-          <div className="extra">
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={bag}
-                onChange={(e) => setBag(e.target.checked)}
-              />
-              {t("f_bags")}
-            </label>
-            {bag && <p>{t("bagHint")}</p>}
-          </div>
+        {food && (
+          <label>
+            {t("allergens")}
+            <input
+              name="allergens"
+              maxLength={240}
+              required
+              defaultValue={d?.allergens}
+            />
+          </label>
         )}
         {!offer && (current ? current.flash : can("flash")) && (
           <div className="extra">
@@ -611,73 +630,6 @@ function Editor({
             {flash && <p>{t(current ? "flash_end" : "flashHint")}</p>}
           </div>
         )}
-        {!offer && !flash && can("drops", current?.drop) && (
-          <div className="extra">
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={drop}
-                onChange={(e) => setDrop(e.target.checked)}
-              />
-              {t("f_drops")}
-            </label>
-            {drop && (
-              <>
-                <div className="pair">
-                  <label>
-                    {t("floor")}
-                    <input
-                      name="floor"
-                      type="number"
-                      min=".01"
-                      max="10000"
-                      step=".01"
-                      required
-                      defaultValue={d?.drop ? d.drop.floor / 100 : ""}
-                    />
-                  </label>
-                  <label>
-                    {t("dropHours")}
-                    <input
-                      name="hours"
-                      type="number"
-                      min="1"
-                      max="12"
-                      required
-                      defaultValue={d?.drop?.hours || 2}
-                    />
-                  </label>
-                </div>
-                <p>{t("dropHint")}</p>
-              </>
-            )}
-          </div>
-        )}
-        {(current ? waiting : can("schedule")) && (
-          <div className="extra">
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={later}
-                onChange={(e) => setLater(e.target.checked)}
-              />
-              {t("publishLater")}
-            </label>
-            {later && (
-              <label>
-                {t("publishAt")}
-                <input
-                  name="opens"
-                  type="datetime-local"
-                  required
-                  defaultValue={london(
-                    new Date(waiting ? current!.opens! : Date.now() + 3600000),
-                  )}
-                />
-              </label>
-            )}
-          </div>
-        )}
         {(offer || !flash || !!current) && (
           <>
             <p>{t("dateNote")}</p>
@@ -703,50 +655,10 @@ function Editor({
             </div>
           </>
         )}
-        <label>
-          {t("description")}
-          <textarea
-            name="description"
-            maxLength={600}
-            defaultValue={d?.description}
-          />
-        </label>
         {food && (
           <>
-            <label>
-              {t("allergens")}
-              <input
-                name="allergens"
-                maxLength={240}
-                required
-                defaultValue={d?.allergens}
-              />
-            </label>
-            <div className="row">
-              {diet.map((k) => (
-                <label key={k}>
-                  <input
-                    type="checkbox"
-                    name="diet"
-                    value={k}
-                    defaultChecked={d?.tags?.includes(k)}
-                  />
-                  {t(k)}
-                </label>
-              ))}
-            </div>
-            {!offer && (
-              <label>
-                {t("weight")}
-                <input
-                  name="weight"
-                  type="number"
-                  min=".01"
-                  max="50"
-                  step=".01"
-                  defaultValue={d?.grams ? d.grams / 1000 : ""}
-                />
-              </label>
+            {(d as any)?.dated && !current && (
+              <p className="notice">{t("needs_date")}</p>
             )}
             <div className="pair">
               <label>
@@ -766,6 +678,171 @@ function Editor({
                 />
               </label>
             </div>
+          </>
+        )}
+        <details
+          className="moreOptions"
+          open={more}
+          onToggle={(e) => setMore(e.currentTarget.open)}
+        >
+          <summary>{t("moreOptions")}</summary>
+          <label>
+            {t("dealType")}
+            <select
+              disabled={!!current}
+              value={offer ? "offer" : "stock"}
+              onChange={(e) => O(e.target.value === "offer")}
+            >
+              <option value="stock">{t("last")}</option>
+              <option value="offer">{t("offers")}</option>
+            </select>
+          </label>
+          <label>
+            {t("category")}
+            <select value={cat} onChange={(e) => C(e.target.value)}>
+              {categories.map((k) => (
+                <option key={k} value={k}>
+                  {t(k)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!offer && (
+            <label>
+              {t("window")}
+              <input
+                name="minutes"
+                type="number"
+                min="1"
+                max="1440"
+                required
+                defaultValue={d?.minutes || 60}
+              />
+            </label>
+          )}
+          {!offer && can("bags", current?.bag) && (
+            <div className="extra">
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={bag}
+                  onChange={(e) => setBag(e.target.checked)}
+                />
+                {t("f_bags")}
+              </label>
+              {bag && <p>{t("bagHint")}</p>}
+            </div>
+          )}
+          {!offer && !flash && can("drops", current?.drop) && (
+            <div className="extra">
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={drop}
+                  onChange={(e) => setDrop(e.target.checked)}
+                />
+                {t("f_drops")}
+              </label>
+              {drop && (
+                <>
+                  <div className="pair">
+                    <label>
+                      {t("floor")}
+                      <input
+                        name="floor"
+                        type="number"
+                        min=".01"
+                        max="10000"
+                        step=".01"
+                        required
+                        defaultValue={d?.drop ? d.drop.floor / 100 : ""}
+                      />
+                    </label>
+                    <label>
+                      {t("dropHours")}
+                      <input
+                        name="hours"
+                        type="number"
+                        min="1"
+                        max="12"
+                        required
+                        defaultValue={d?.drop?.hours || 2}
+                      />
+                    </label>
+                  </div>
+                  <p>{t("dropHint")}</p>
+                </>
+              )}
+            </div>
+          )}
+          {(current ? waiting : can("schedule")) && (
+            <div className="extra">
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={later}
+                  onChange={(e) => setLater(e.target.checked)}
+                />
+                {t("publishLater")}
+              </label>
+              {later && (
+                <label>
+                  {t("publishAt")}
+                  <input
+                    name="opens"
+                    type="datetime-local"
+                    required
+                    defaultValue={london(
+                      new Date(
+                        waiting ? current!.opens! : Date.now() + 3600000,
+                      ),
+                    )}
+                  />
+                </label>
+              )}
+            </div>
+          )}
+          <label>
+            {t("description")}
+            <textarea
+              name="description"
+              maxLength={600}
+              defaultValue={d?.description}
+            />
+          </label>
+          {food && (
+            <>
+              <div className="row">
+                {diet.map((k) => (
+                  <label key={k}>
+                    <input
+                      type="checkbox"
+                      name="diet"
+                      value={k}
+                      defaultChecked={d?.tags?.includes(k)}
+                    />
+                    {t(k)}
+                  </label>
+                ))}
+              </div>
+              {!offer && (
+                <label>
+                  {t("weight")}
+                  <input
+                    name="weight"
+                    type="number"
+                    min=".01"
+                    max="50"
+                    step=".01"
+                    defaultValue={d?.grams ? d.grams / 1000 : ""}
+                  />
+                </label>
+              )}
+            </>
+          )}
+        </details>
+        {food && (
+          <>
             <label className="switch">
               <input type="checkbox" name="confirmed" required />
               {t("confirmDate")}

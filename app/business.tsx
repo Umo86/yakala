@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { db } from "./account";
 import { PaperLinks } from "./legal";
+import { shopInvite, type Start } from "./growth";
 import {
   type Application,
   type Details,
@@ -27,7 +28,9 @@ export default function Business({
   admin,
   back,
   navigate,
+  first = null,
 }: {
+  first?: Start | null;
   review: boolean;
   uid: string;
   admin: boolean;
@@ -37,7 +40,7 @@ export default function Business({
   const t = useTranslations(),
     locale = useLocale();
   const [items, setItems] = useState<Application[]>([]),
-    [edit, setEdit] = useState<Partial<Details> | null>(null),
+    [edit, setEdit] = useState<Start | null>(first),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
@@ -89,7 +92,11 @@ export default function Business({
   function submit(details: Details) {
     return perform(async () => {
       if (db) {
-        const { error } = await db.rpc("apply_business", { details });
+        const { error } = await db.rpc("apply_business", {
+          details,
+          claim: edit?.claim,
+          from: shopInvite(),
+        });
         if (error) throw error;
       } else {
         const rows = samples();
@@ -140,7 +147,7 @@ export default function Business({
     }, "reviewed");
   }
   const visible = items.filter((r) => filter === "all" || r.status === filter);
-  function start(value: Partial<Details>) {
+  function start(value: Start) {
     setEdit(value);
     setMessage("");
     setError("");
@@ -270,6 +277,16 @@ export default function Business({
                     <p>
                       {t(row.registered ? "registeredYes" : "registeredNo")}
                     </p>
+                  )}
+                  {review && row.claim && (
+                    <p className="notice">
+                      {row.known_phone
+                        ? t("claimCheck", { phone: row.known_phone })
+                        : t("claimCheckNone")}
+                    </p>
+                  )}
+                  {review && row.inviter && (
+                    <p>{t("invitedByShop", { shop: row.inviter })}</p>
                   )}
                   {row.reason && (
                     <p className="notice">

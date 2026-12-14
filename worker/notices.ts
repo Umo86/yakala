@@ -71,7 +71,7 @@ export async function notices(
     case "alert_settings": {
       const row = await bind(
         env,
-        "SELECT lang,want_reminders,want_shops,want_searches FROM profiles WHERE id=?",
+        "SELECT lang,want_reminders,want_shops,want_searches,want_orders,want_tips,EXISTS (SELECT 1 FROM memberships WHERE profile=profiles.id) AS runs_shop FROM profiles WHERE id=?",
         uid,
       ).first<any>();
       const follows = await bind(
@@ -95,9 +95,13 @@ export async function notices(
       };
     }
     case "set_alerts": {
-      const fields = ["want_reminders", "want_shops", "want_searches"].filter(
-        (k) => k in body,
-      );
+      const fields = [
+        "want_reminders",
+        "want_shops",
+        "want_searches",
+        "want_orders",
+        "want_tips",
+      ].filter((k) => k in body);
       for (const k of fields) {
         check(typeof body[k] === "boolean");
         await bind(

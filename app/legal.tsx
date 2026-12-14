@@ -101,6 +101,7 @@ const en: Record<PaperName, Paper> = {
         "3. Businesses",
         "We keep the business name, address, phone number, opening hours and logo, and the email addresses of the owner and staff. The phone number in your application is only for Yakala. A number is shown to customers only if you add one to your public profile.",
         "We also record who confirmed the use-by date on each food deal.",
+        "We may prepare a profile for a shop that hasn't joined yet, using its public business details. If it's your shop, you can claim the profile or ask us to remove it.",
       ],
       [
         "4. Location",
@@ -231,6 +232,7 @@ const tr: Record<PaperName, Paper> = {
         "3. İşletmeler",
         "İşletmenin adını, adresini, telefonunu, çalışma saatlerini ve logosunu, ayrıca işletme sahibinin ve çalışanların e-posta adreslerini saklarız. Başvurudaki telefon numarasını yalnızca Yakala görür. Müşterilere, ancak herkese açık profilinize eklerseniz bir numara gösterilir.",
         "Her gıda fırsatında son tüketim tarihini kimin onayladığını da kaydederiz.",
+        "Henüz katılmamış bir işletme için herkese açık işletme bilgileriyle bir profil hazırlayabiliriz. İşletme sizinse profili sahiplenebilir veya kaldırılmasını isteyebilirsiniz.",
       ],
       [
         "4. Konum",

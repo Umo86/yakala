@@ -61,6 +61,10 @@ These live in worker/perks.ts and app/perks.tsx; the rules are applied by trigge
 
 - Flash deals are an optional feature for shops: three hours at most, three a day, and never extended once live. Customers who turned on flash alerts within a mile are told, up to three times a day. The place they chose is saved to about 100 metres.
 - Customers follow products from the fixed list in lib/products.ts, which also holds the patterns that spot a product in a deal's title. To add a product, add a pattern there and a p_<name> text in both message files.
+- The business sign-up page is at `/#business`. Admins can prepare a profile for a shop that has not joined and send its `/#claim/...` link. It stays private unless an admin shows it. A claim is a normal application, and the reviewer sees which number to ring.
+- A shop that invites another earns one free month when the new shop posts its first deal. Shops billed through Stripe get one month as credit on the next bill; others get a month of free access.
+- Owners and staff are told about each reservation. Shops that have not posted by their usual time (or a time the owner picks) get one reminder that day. Owners are told on the 1st that last month is ready to read.
+- Each shop location is looked up once. Later deals reuse it.
 - "Most wanted" shows shops how many customers want each product, never who they are or what they typed.
 - Every deal has a link (#deal/<id>), a WhatsApp button and a story-sized picture for Instagram, drawn on the phone by lib/share.ts.
 

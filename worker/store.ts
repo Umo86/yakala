@@ -7,6 +7,7 @@ import { safety } from "./safety";
 import { tools } from "./tools";
 import { perks } from "./perks";
 import { daily } from "./daily";
+import { growth } from "./growth";
 import { FLASH, priceAt } from "../lib/features";
 export function check(
   ok: unknown,
@@ -38,7 +39,7 @@ async function keep(env: Config, value: any, max: number, current?: string) {
 }
 const integer = (x: number, max: number) =>
   Number.isInteger(x) && x >= 1 && x <= max;
-function local(d: Date) {
+export function london(d: Date) {
   return new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/London",
     year: "numeric",
@@ -52,15 +53,15 @@ function local(d: Date) {
     .format(d)
     .replace(" ", "T");
 }
-export const londonDay = (d: Date) => local(d).slice(0, 10);
+export const londonDay = (d: Date) => london(d).slice(0, 10);
 export function trial(now: Date) {
-  const d = new Date(local(now) + "Z"),
+  const d = new Date(london(now) + "Z"),
     day = d.getUTCDate();
   d.setUTCMonth(d.getUTCMonth() + 4, 0);
   d.setUTCDate(Math.min(day, d.getUTCDate()));
   const summer = new Date(+d - 3600000);
   return (
-    (local(summer) === d.toISOString().slice(0, 19) ? +summer : +d) +
+    (london(summer) === d.toISOString().slice(0, 19) ? +summer : +d) +
     now.getUTCMilliseconds()
   );
 }
@@ -159,7 +160,7 @@ function listing(d: any) {
           /^\d{4}-\d\d-\d\d$/.test(day) &&
           new Date(day).toISOString().startsWith(day)),
     );
-  check(!use_by || local(new Date(ends)).slice(0, 10) <= use_by);
+  check(!use_by || london(new Date(ends)).slice(0, 10) <= use_by);
   check(
     Number.isFinite(lat) &&
       Math.abs(lat) <= 90 &&
@@ -381,7 +382,10 @@ export async function execute(
       check(!review || user.is_admin, 403);
       return (
         await q(
-          "SELECT id,details,submitted,status,applicant,reason FROM applications WHERE applicant=? OR ?=1 ORDER BY submitted DESC LIMIT 100",
+          `SELECT a.id,a.details,a.submitted,a.status,a.applicant,a.reason,a.claim,
+            CASE WHEN ?2=1 THEN json_extract(p.details,'$.phone') END AS known_phone,
+            CASE WHEN ?2=1 THEN (SELECT json_extract(details,'$.name') FROM applications WHERE id=a.invited_by) END AS inviter
+           FROM applications a LEFT JOIN prospects p ON p.id=a.claim WHERE a.applicant=?1 OR ?2=1 ORDER BY a.submitted DESC LIMIT 100`,
           uid,
           review ? 1 : 0,
         ).all<any>()
@@ -403,11 +407,17 @@ export async function execute(
       });
       try {
         const r = await q(
-          "INSERT INTO applications(id,applicant,details,submitted) SELECT ?,?,?,? WHERE (SELECT count(*) FROM applications WHERE applicant=? AND submitted>?)<5",
+          `INSERT INTO applications(id,applicant,details,submitted,claim,invited_by) SELECT ?,?,?,?,
+            (SELECT id FROM prospects WHERE id=? AND claimed IS NULL),
+            (SELECT id FROM businesses b WHERE ref_code=? AND suspended=0 AND NOT EXISTS (SELECT 1 FROM memberships WHERE business=b.id AND profile=?))
+           WHERE (SELECT count(*) FROM applications WHERE applicant=? AND submitted>?)<5`,
           id,
           uid,
           saved,
           new Date().toISOString(),
+          text(body.claim, 80) ? body.claim : null,
+          text(body.from, 8) ? body.from.toUpperCase() : null,
+          uid,
           uid,
           new Date(Date.now() - 86400000).toISOString(),
         ).run();
@@ -426,9 +436,15 @@ export async function execute(
             (verdict === "rejected" && text(note, 500))),
       );
       const now = new Date();
+      // Two people may claim the same prepared profile. Only one can be approved.
+      const free =
+        verdict === "approved"
+          ? " AND NOT EXISTS (SELECT 1 FROM prospects WHERE id=applications.claim AND claimed IS NOT NULL)"
+          : "";
       const [logged] = await db.batch([
         q(
-          "INSERT INTO audit(admin,action,target,label,note,created) SELECT ?,?,id,json_extract(details,'$.name'),?,? FROM applications WHERE id=? AND status='pending' AND applicant<>?",
+          "INSERT INTO audit(admin,action,target,label,note,created) SELECT ?,?,id,json_extract(details,'$.name'),?,? FROM applications WHERE id=? AND status='pending' AND applicant<>?" +
+            free,
           uid,
           verdict,
           verdict === "approved" ? "" : note,
@@ -437,13 +453,19 @@ export async function execute(
           uid,
         ),
         q(
-          "UPDATE applications SET status=?,reason=?,reviewer=?,reviewed=? WHERE id=? AND status='pending' AND applicant<>?",
+          "UPDATE applications SET status=?,reason=?,reviewer=?,reviewed=? WHERE id=? AND status='pending' AND applicant<>?" +
+            free,
           verdict,
           verdict === "approved" ? null : note,
           uid,
           +now,
           target,
           uid,
+        ),
+        q(
+          "UPDATE prospects SET claimed=?,shown=0 WHERE claimed IS NULL AND id=(SELECT claim FROM applications WHERE id=? AND status='approved')",
+          +now,
+          target,
         ),
       ]);
       check(logged.meta.changes, 409);
@@ -477,7 +499,7 @@ export async function execute(
     case "my_shops":
       return (
         await q(
-          "SELECT b.id,a.details,b.trial_end,b.subscription,b.suspended,b.suspend_reason,b.free_until,b.tell_followers,b.features,b.stamp_goal,b.stamp_reward,(SELECT count(*) FROM follows WHERE business=b.id) AS followers,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
+          "SELECT b.id,a.details,b.trial_end,b.subscription,b.suspended,b.suspend_reason,b.free_until,b.tell_followers,b.nudge,b.features,b.stamp_goal,b.stamp_reward,(SELECT count(*) FROM follows WHERE business=b.id) AS followers,(SELECT json_object('lat',json_extract(details,'$.lat'),'lng',json_extract(details,'$.lng')) FROM deals WHERE business=b.id AND json_extract(details,'$.lat') IS NOT NULL ORDER BY created DESC LIMIT 1) AS spot,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
           uid,
         ).all<any>()
       ).results.map((r) => ({
@@ -488,6 +510,9 @@ export async function execute(
         free_until: r.free_until,
         followers: r.followers,
         tell: !!r.tell_followers,
+        nudge: r.nudge,
+        // Known from its last deal, so posting does not look the postcode up again.
+        spot: r.spot ? JSON.parse(r.spot) : null,
         features: JSON.parse(r.features),
         rule: { goal: r.stamp_goal, reward: r.stamp_reward },
         role: r.role,
@@ -578,7 +603,7 @@ export async function execute(
       return true;
     }
     default: {
-      for (const part of [tools, perks, safety, daily]) {
+      for (const part of [tools, perks, safety, daily, growth]) {
         const done = await part(env, user, action, body);
         if (done !== undefined) return done;
       }
