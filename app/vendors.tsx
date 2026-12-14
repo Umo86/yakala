@@ -20,10 +20,12 @@ import {
   Coffee,
   Pizza,
   Settings2,
+  Stamp,
 } from "lucide-react";
 import type { Deal } from "../lib/catalog";
 import type { Shop } from "../lib/market";
 import { db } from "./account";
+import { Rating } from "./perks";
 
 export function EditShop({
   shop,
@@ -214,6 +216,7 @@ export function Vendors({
               <span>
                 {distance} mi · {t("shopCount", { n: rows.length })}
               </span>
+              {!!d.ratings && <Rating value={d.rating!} count={d.ratings} />}
               {full && <span>{d.address}</span>}
             </span>
           </button>
@@ -366,6 +369,7 @@ export function Storefront({
                 {t(d.shopCategory || d.category!)} · {distance} mi
               </p>
               <h1>{d.shop}</h1>
+              {!!d.ratings && <Rating value={d.rating!} count={d.ratings} />}
             </div>
           </div>
           {d.bio && <p className="bio">{d.bio}</p>}
@@ -382,6 +386,15 @@ export function Storefront({
               <Phone />
               {d.publicPhone}
             </a>
+          )}
+          {d.stamps && (
+            <p className="row stampLine">
+              <Stamp />
+              {t("stampOffer", {
+                n: d.stamps.goal,
+                reward: d.stamps.reward,
+              })}
+            </p>
           )}
           {db && (
             <>

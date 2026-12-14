@@ -10,6 +10,7 @@ import {
 import { db, problem } from "./account";
 import { pounds } from "./reservations";
 import { features } from "../lib/features";
+import { StampRule } from "./perks";
 import { london, Shop } from "../lib/market";
 
 /** Owners choose which extras they want. Everything else stays out of the way. */
@@ -72,6 +73,9 @@ export function Features({
               {t(r.key)}
             </label>
             <p>{t(r.hint)}</p>
+            {r.key === "f_stamps" && r.on && (
+              <StampRule shop={shop} change={change} />
+            )}
           </div>
         ))}
         <p>{t("followerCount", { n: shop.followers || 0 })}</p>

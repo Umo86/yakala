@@ -64,4 +64,8 @@ export type Deal = Omit<(typeof catalog)[number], "id"> & {
   drop?: { floor: number; hours: number } | null;
   base?: number;
   opens?: number;
+  grams?: number | null;
+  rating?: number | null;
+  ratings?: number;
+  stamps?: { goal: number; reward: string } | null;
 };

@@ -9,6 +9,7 @@ const limits = {
   strike_days: [1, 365],
   ban_days: [1, 365],
   reminder_minutes: [5, 60],
+  referral_days: [1, 365],
 } as const;
 
 /** Every action here is for Yakala admins only; the caller has checked that. */
@@ -67,6 +68,8 @@ export async function admin(
           (SELECT count(DISTINCT customer) FROM reservations WHERE created>?1) AS customers,
           (SELECT count(*) FROM active_shops) AS shops,
           (SELECT count(*) FROM applications WHERE status='pending') AS pending,
+          (SELECT count(*) FROM strikes WHERE appeal IS NOT NULL AND answer IS NULL AND waived=0) AS appeals,
+          (SELECT count(*) FROM reviews WHERE reported=1 AND hidden=0) AS reported,
           (SELECT count(*) FROM deals d JOIN active_shops b ON b.id=d.business WHERE d.ended=0 AND d.ends>?2) AS deals,
           (SELECT count(*) FROM reservations WHERE created>?1) AS reservations,
           (SELECT count(*) FROM reservations WHERE created>?1 AND status='collected') AS collected,
@@ -153,7 +156,7 @@ export async function admin(
             (SELECT count(*) FROM reservations WHERE customer=p.id) AS reservations,
             (SELECT json_group_array(json_object('id',s.id,'title',r.title,'status',r.status,'created',s.created))
              FROM strikes s JOIN reservations r ON r.id=s.reservation WHERE s.customer=p.id AND s.waived=0 AND s.expires>?) AS strikes
-           FROM profiles p WHERE p.email LIKE ? ESCAPE '\\' ORDER BY p.email LIMIT 20`,
+           FROM profiles p WHERE p.email LIKE ? ESCAPE '\\' AND p.email LIKE '%@%' ORDER BY p.email LIMIT 20`,
           now,
           like.toLowerCase(),
         ).all<any>()
@@ -253,12 +256,71 @@ export async function admin(
             body[k] >= limits[k][0] &&
             body[k] <= limits[k][1],
         );
+      check(["off", "slot", "pardon"].includes(body.referral_reward));
       return change(
-        ["SELECT ? AS label", keys.map((k) => k + "=" + body[k]).join(", ")],
+        [
+          "SELECT ? AS label",
+          [...keys, "referral_reward"].map((k) => k + "=" + body[k]).join(", "),
+        ],
         q(
-          "UPDATE settings SET " + keys.map((k) => k + "=?").join(","),
+          "UPDATE settings SET referral_reward=?," +
+            keys.map((k) => k + "=?").join(","),
+          body.referral_reward,
           ...keys.map((k) => body[k]),
         ),
+      );
+    }
+    case "admin_appeals":
+      return (
+        await q(
+          `SELECT s.id,s.appeal,s.appealed,s.created,s.expires,p.email,r.title,r.status,json_extract(a.details,'$.name') AS shop
+           FROM strikes s JOIN profiles p ON p.id=s.customer JOIN reservations r ON r.id=s.reservation JOIN applications a ON a.id=r.business
+           WHERE s.appeal IS NOT NULL AND s.answer IS NULL AND s.waived=0 ORDER BY s.appealed LIMIT 100`,
+        ).all()
+      ).results;
+    case "admin_reject_appeal":
+      check(Number.isInteger(target));
+      reason();
+      return change(
+        [
+          "SELECT p.email||' · '||r.title AS label FROM strikes s JOIN profiles p ON p.id=s.customer JOIN reservations r ON r.id=s.reservation WHERE s.id=? AND s.waived=0 AND s.appeal IS NOT NULL AND s.answer IS NULL",
+          target,
+        ],
+        q("UPDATE strikes SET answer=? WHERE id=?", note, target),
+        q(
+          "INSERT INTO notices(profile,kind,ref,data,created) SELECT s.customer,'appeal_rejected','appeal:'||s.id,json_object('title',r.title,'note',s.answer),? FROM strikes s JOIN reservations r ON r.id=s.reservation WHERE s.id=?",
+          now,
+          target,
+        ),
+      );
+    case "admin_reviews":
+      return (
+        await q(
+          `SELECT v.id,v.stars,v.words,v.reply,v.created,v.hidden,v.reported,json_extract(a.details,'$.name') AS shop
+           FROM reviews v JOIN applications a ON a.id=v.business
+           WHERE shop LIKE ?1 ESCAPE '\\' OR v.words LIKE ?1 ESCAPE '\\'
+           ORDER BY (v.reported=1 AND v.hidden=0) DESC,v.created DESC LIMIT 100`,
+          like,
+        ).all()
+      ).results;
+    case "admin_hide_review":
+    case "admin_show_review":
+    case "admin_keep_review": {
+      check(Number.isInteger(target));
+      const hide = action === "admin_hide_review";
+      if (hide) reason();
+      const state = {
+        admin_hide_review: "v.hidden=0",
+        admin_show_review: "v.hidden=1",
+        admin_keep_review: "v.hidden=0 AND v.reported=1",
+      }[action];
+      return change(
+        [
+          "SELECT json_extract(a.details,'$.name')||' · '||v.stars||'★' AS label FROM reviews v JOIN applications a ON a.id=v.business WHERE v.id=? AND " +
+            state,
+          target,
+        ],
+        q("UPDATE reviews SET hidden=?,reported=0 WHERE id=?", +hide, target),
       );
     }
     case "admin_log":

@@ -44,6 +44,7 @@ import Dashboard from "./dashboard";
 import Admin from "./admin";
 import Inbox from "./inbox";
 import { Invitations } from "./tools";
+import { keepReferral, Perks, Privacy, ShopReviews } from "./perks";
 import { Bell } from "lucide-react";
 export default function Page() {
   const [lang, L] = useState("en");
@@ -90,6 +91,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
   useEffect(() => {
     A(areas[Number(localStorage.area)] ? Number(localStorage.area) : 0);
     F(JSON.parse(localStorage.favorites || "[]"));
+    if (db) keepReferral();
     if (new URLSearchParams(location.search).get("signin") === "failed") {
       history.replaceState(null, "", location.pathname + location.hash);
       setFailedSign(true);
@@ -442,7 +444,10 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               changed={account.reload}
               open={(n) => {
                 if (n.data.deal) location.hash = "deal/" + n.data.deal;
-                else if (/^(shop_approved|removed)$/.test(n.kind)) R("post");
+                else if (/^(shop_approved|removed|review)$/.test(n.kind))
+                  R("post");
+                else if (/^(reward|ref_slot|ref_pardon)$/.test(n.kind))
+                  R("perks");
                 else if (n.kind === "shop_rejected") R("apply");
                 else if (n.kind === "invited") go("discover");
                 else go("book");
@@ -456,6 +461,20 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               </button>
             </div>
           )
+        ) : role === "perks" && account.uid ? (
+          <Perks key={account.uid} back={() => go("discover")} />
+        ) : role === "privacy" && account.uid ? (
+          <Privacy
+            email={account.email}
+            owner={account.assigned.includes("owner")}
+            back={() => go("discover")}
+            gone={async () => {
+              forgetReservations();
+              await account.reload();
+              go("discover");
+              setTold("accountGone");
+            }}
+          />
         ) : db && role === "admin" ? (
           <Admin
             back={() => go("discover")}
@@ -509,6 +528,11 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 />
                 {!visibleGroups.length && <p>{t("none")}</p>}
               </>
+            )}
+            {home && told === "accountGone" && (
+              <p role="status" className="invitation">
+                {t(told)}
+              </p>
             )}
             {home && (
               <>
@@ -596,7 +620,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   <Bell />
                   {t("saveSearch")}
                 </button>
-                {told && <p role="status">{t(told)}</p>}
+                {told && told !== "accountGone" && (
+                  <p role="status">{t(told)}</p>
+                )}
               </div>
             )}
             {failed && (
@@ -651,6 +677,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   </article>
                 ))}
               </div>
+            )}
+            {db && shopRoute && group && (
+              <ShopReviews key={group.d.shopId} shop={group.d.shopId!} />
             )}
             {db && view === "book" && !shopRoute && !all && (
               <Reservations

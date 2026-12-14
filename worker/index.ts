@@ -4,6 +4,7 @@ import { auth, identity, tidy } from "./auth";
 import { visitor } from "./gate";
 import { expire } from "./reservations";
 import { open } from "./tools";
+import { publicReviews } from "./perks";
 import { deliver, remind, tidyNotices } from "./notices";
 async function photo(env: Config, key: string) {
   const file = /^[0-9a-f-]{36}$/.test(key) ? await env.MEDIA.get(key) : null;
@@ -37,6 +38,7 @@ async function handle(req: Request, env: Config, guest: string | null) {
   check(size && Number(size) <= 450000, 413);
   const body = await req.json<any>().catch(() => null);
   check(body && typeof body === "object");
+  if (pathname === "/api/reviews") return publicReviews(env.DB, body.shop);
   if (pathname.startsWith("/api/auth/"))
     return auth(env, req, pathname.slice(10), body, guest);
   check(pathname.startsWith("/api/private/"), 404);
@@ -53,6 +55,11 @@ const acts = new Set([
   "cancel_reservation",
   "no_show",
   "shop_cancel",
+  "collect",
+  "rate",
+  "reply_review",
+  "delete_account",
+  "admin_reject_appeal",
   "publish_deal",
   "post_template",
   "invite_staff",

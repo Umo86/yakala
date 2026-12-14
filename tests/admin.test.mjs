@@ -198,6 +198,8 @@ test("changed rules apply at once and out-of-range values are refused", async ()
     strike_days: 10,
     ban_days: 2,
     reminder_minutes: 20,
+    referral_days: 30,
+    referral_reward: "slot",
   };
   for (const bad of [0, 1.5, "3", 999, undefined])
     await refused(

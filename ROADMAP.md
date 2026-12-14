@@ -1,0 +1,68 @@
+# Yakala roadmap
+
+From the owner's to-do list of 13 December 2026 and the original brief. Tick an item only when it is built and tested.
+
+## Food safety and legal
+
+- [x] Use-by date on food listings, with a block on publishing anything past it
+- [ ] Tick box when posting: "I confirm this item is within its use-by date"
+- [x] Allergens required on food listings and shown before reserving
+- [ ] Note on every food listing: "Ask the shop about allergens before you buy"
+- [ ] Business sign-up: confirm registration with the local council as a food business
+- [ ] Food hygiene rating on each shop profile
+- [ ] "Report a problem" on every listing and shop page
+- [x] Admin can remove a listing or suspend a business quickly
+
+## For businesses
+
+- [ ] "Claim your shop": profiles built in advance that owners can take over
+- [ ] Post a deal in 30 seconds or less on a phone (measure it)
+- [ ] Short demo video in Turkish showing a deal being posted
+- [ ] Reminders to post at the times each shop usually clears stock
+- [ ] Monthly report per shop: customers, sales, stock saved from waste
+- [ ] "Refer another shop, get an extra free month"
+- [ ] Sign-up page in both languages, leading with "free, no commission, takes two minutes"
+
+## For customers
+
+- [ ] The shop sees each reservation straight away (the counter refreshes every 15 seconds; add a phone alert)
+- [x] QR check-in at pickup
+- [ ] "Invite a friend" where both get first pick of tomorrow's deals (invitations exist, with a different reward)
+- [ ] Share a deal to WhatsApp and Instagram
+- [ ] Filter deals by area (an area picker and distance filter exist)
+
+## Bringing people back daily
+
+- [ ] Product wish alerts (saved searches already alert on words; add one-tap product follows)
+- [ ] "Most wanted" panel for shops
+- [ ] Flash deals with a short window and a countdown
+- [ ] Alert customers within about a mile when a flash deal goes live
+- [ ] Quantity left on flash deals (already shown on ordinary deals)
+
+## Pages and policies
+
+- [ ] Terms: shops are responsible for their food, Yakala is the marketplace and can remove listings or businesses
+- [ ] Privacy policy covering names, phone numbers and locations
+- [ ] "About" page telling the food waste story
+
+## Numbers to track
+
+- [ ] Active shops per week, deals posted per week, reservations, pickup rate
+
+## Rest of the original brief
+
+- [ ] Recurring offers, dine-in or takeaway, redemption limits, call and book buttons
+- [ ] Several branches per business
+- [ ] Waste-saved badge to share
+- [ ] Paid boosts (Stripe test mode)
+- [ ] Admin-managed categories and plans
+- [ ] Install prompt, accessibility and speed pass
+- [ ] AI help with titles and descriptions (needs a Claude API key)
+- [ ] Google and Apple sign-in (need credentials)
+
+## Only the owner can do
+
+- Register with the ICO before launch
+- Have a solicitor check the terms before launch
+- Launch work: pre-launch shop visits, wholesalers, associations, creators, press, grants, cross-promotion and weekly feedback calls
+- Turn on R2 file storage; supply Stripe test keys and an email-sending domain

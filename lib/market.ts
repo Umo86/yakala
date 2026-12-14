@@ -22,6 +22,10 @@ export type Shop = {
   followers?: number;
   tell?: boolean;
   features?: string[];
+  rule?: { goal: number; reward: string };
+  rating?: number | null;
+  ratings?: number;
+  stamps?: { goal: number; reward: string } | null;
 };
 export const centres = [
   { lat: 51.577, lng: -0.098 },
@@ -157,6 +161,9 @@ export function convert(d: any, s: Shop): Deal {
     shopCategory: s.category,
     shopId: s.id,
     featured: s.featured,
+    rating: s.rating,
+    ratings: s.ratings,
+    stamps: s.stamps,
     address: s.address + ", " + s.postcode,
     hours: s.hours,
     price: d.price / 100,

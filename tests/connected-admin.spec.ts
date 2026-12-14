@@ -196,7 +196,7 @@ test("follow, get an alert, and be looked after by an admin", async ({
   await admin.screenshot({ path: "test-results/a-shops.png" });
   await admin
     .getByRole("button", { name: "Deals", exact: true })
-    .or(admin.locator(".sections button").nth(3))
+    .or(admin.locator(".sections button").nth(4))
     .first()
     .click();
   await admin.getByRole("searchbox").fill(title);

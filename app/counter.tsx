@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ScanLine, X } from "lucide-react";
+import { Gift, ScanLine, X } from "lucide-react";
 import { db, problem } from "./account";
 import { watch } from "../lib/camera";
 import {
@@ -23,6 +23,11 @@ export default function Counter({
     moment = useMoment();
   const [list, setList] = useState<{ offset: number; rows: Booking[] }>(),
     [current, setCurrent] = useState<Booking | null>(null),
+    [reward, setReward] = useState<{
+      id: string;
+      words: string;
+      used: boolean;
+    } | null>(null),
     [camera, setCamera] = useState(false),
     [code, setCode] = useState(""),
     [sure, setSure] = useState(""),
@@ -45,6 +50,7 @@ export default function Counter({
   }, [current?.id]);
   function show(row: Booking | null) {
     setCurrent(row);
+    setReward(null);
     setSure("");
     setError("");
     setDone("");
@@ -55,7 +61,8 @@ export default function Counter({
     show(null);
     const { data, error } = await db!.rpc("scan", { shop, payload });
     if (data) {
-      setCurrent(data.row);
+      if (data.reward) setReward(data.reward);
+      else setCurrent(data.row);
       setCode("");
     } else setError(problem(error));
     setBusy(false);
@@ -123,6 +130,36 @@ export default function Counter({
         <p role="status" className="notice">
           {t(done)}
         </p>
+      )}
+      {reward && (
+        <div className="handover">
+          <p className="row">
+            <Gift />
+            {t("stampRewardFor")}
+          </p>
+          <h2>{reward.words}</h2>
+          {reward.used ? (
+            <p>{t("reward_used")}</p>
+          ) : (
+            <button
+              className="primary wideAction"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                const { error } = await db!.rpc("use_reward", {
+                  target: reward.id,
+                });
+                show(null);
+                if (error) setError(problem(error));
+                else setDone("done_reward");
+                setBusy(false);
+              }}
+            >
+              {t("giveReward")}
+            </button>
+          )}
+          <button onClick={() => show(null)}>{t("close")}</button>
+        </div>
       )}
       {current && (
         <div className="handover" ref={panel}>

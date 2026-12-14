@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { renew, turnOff } from "../lib/push";
+import { claimReferral } from "./perks";
 
 export const db =
   process.env.NEXT_PUBLIC_WORKER === "1"
@@ -9,7 +10,7 @@ export const db =
         async rpc(action: string, body: unknown = {}) {
           try {
             const res = await fetch(
-              (action === "marketplace" || action.startsWith("auth/")
+              (/^(marketplace$|reviews$|auth\/)/.test(action)
                 ? "/api/"
                 : "/api/private/") + action,
               {
@@ -50,6 +51,11 @@ const problems = [
   "already_staff",
   "staff_limit",
   "invite_gone",
+  "cant_rate",
+  "cant_appeal",
+  "reward_used",
+  "cancel_plan",
+  "admin_stays",
 ];
 /** The translation key that explains an error from the server. */
 export const problem = (e: any): string =>
@@ -93,7 +99,9 @@ export function useAccount() {
   }, [reload]);
   const { uid, email } = account;
   useEffect(() => {
-    if (uid && email) renew().catch(() => {});
+    if (!uid || !email) return;
+    renew().catch(() => {});
+    claimReferral();
   }, [uid, email]);
   return { ...account, reload };
 }
@@ -214,6 +222,14 @@ export function Account({
               {t(r)}
             </span>
           ))}
+          <button className="wide" onClick={() => open("perks")}>
+            {t("perks")}
+            <ChevronRight />
+          </button>
+          <button className="wide" onClick={() => open("privacy")}>
+            {t("yourData")}
+            <ChevronRight />
+          </button>
           <button
             className="wide"
             onClick={async () => {

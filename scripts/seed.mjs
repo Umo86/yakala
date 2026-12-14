@@ -124,9 +124,33 @@ deals.forEach(([key, shop, price, original, stock, hours], i) => {
     photo: "/" + shop + ".webp",
     lat: shops[shop][5],
     lng: shops[shop][6],
+    grams: stock === null ? null : [400, 500, 3000, 600, 240, 450][shop],
   };
   out.push(
     `INSERT INTO deals(id,business,details,ends,stock,created) VALUES('seed-${now}-${i}','seed-shop-${shop}',${text(details)},${ends},${stock},${now});`,
+  );
+});
+// One shop gives stamps, and a sample customer has reviewed two shops.
+out.push(
+  "UPDATE businesses SET features=json_insert(features,'$[#]','stamps'),stamp_goal=5,stamp_reward='A free simit' WHERE id='seed-shop-0' AND stamp_goal=0;",
+  "INSERT INTO profiles(id,email) VALUES('seed-customer','customer@yakala.test') ON CONFLICT DO NOTHING;",
+);
+[
+  [
+    0,
+    5,
+    "Still warm when I collected it. Great value.",
+    "Thank you! See you soon.",
+  ],
+  [0, 4, "", ""],
+  [5, 5, "Friendly staff and quick collection.", ""],
+].forEach(([shop, stars, said, reply], i) => {
+  const id = "seed-visit-" + i,
+    day = now - (i + 2) * 24 * HOUR;
+  out.push(
+    `INSERT INTO deals(id,business,details,ends,stock,created,ended) VALUES('${id}','seed-shop-${shop}',${text({ title: words["item" + shop], price: 300, original: 600, photo: "/" + shop + ".webp" })},${day},9,${day},1) ON CONFLICT DO NOTHING;`,
+    `INSERT INTO reservations(id,deal,business,customer,quantity,price,original,grams,title,created,starts,expires,status,settled,code,nonce) VALUES('${id}','${id}','seed-shop-${shop}','seed-customer',1,300,600,400,${text(words["item" + shop])},${day},${day},${day + HOUR},'collected',${day},'SEED0${i}','${id}') ON CONFLICT DO NOTHING;`,
+    `INSERT INTO reviews(reservation,business,customer,stars,words,reply,created) VALUES('${id}','seed-shop-${shop}','seed-customer',${stars},${text(said)},${text(reply)},${day}) ON CONFLICT DO NOTHING;`,
   );
 });
 console.log(out.join("\n"));

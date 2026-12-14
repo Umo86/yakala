@@ -4,7 +4,16 @@ import { ArrowLeft, Search } from "lucide-react";
 import { db, problem } from "./account";
 import { pounds, useMoment } from "./reservations";
 
-const tabs = ["dash", "shops", "customers", "deals", "settings", "log"];
+const tabs = [
+  "dash",
+  "shops",
+  "customers",
+  "appeals",
+  "deals",
+  "reviews",
+  "settings",
+  "log",
+];
 type Act = (action: string, body: object) => Promise<boolean>;
 /** The connected admin panel. Every action is checked and logged by the server. */
 export default function Admin({
@@ -28,6 +37,8 @@ export default function Admin({
     shops: "admin_shops",
     customers: "admin_customers",
     deals: "admin_deals",
+    appeals: "admin_appeals",
+    reviews: "admin_reviews",
     settings: "admin_settings",
     log: "admin_log",
   }[tab]!;
@@ -60,7 +71,14 @@ export default function Admin({
     return !error;
   };
   const value = data?.tab === tab ? data.value : null;
-  const searchable = ["shops", "customers", "deals"].includes(tab);
+  const searchable = ["shops", "customers", "deals", "reviews"].includes(tab);
+  const move = (k: string) => {
+    setTab(k);
+    setSearch("");
+    setAsked("");
+    setError("");
+    setMessage("");
+  };
   return (
     <div className="business admin">
       <button onClick={back}>
@@ -70,17 +88,7 @@ export default function Admin({
       <h1>{t("admin")}</h1>
       <div className="row sections">
         {tabs.map((k) => (
-          <button
-            aria-pressed={tab === k}
-            key={k}
-            onClick={() => {
-              setTab(k);
-              setSearch("");
-              setAsked("");
-              setError("");
-              setMessage("");
-            }}
-          >
+          <button aria-pressed={tab === k} key={k} onClick={() => move(k)}>
             {t(k)}
           </button>
         ))}
@@ -115,7 +123,9 @@ export default function Admin({
         </p>
       )}
       {!value && !error && <p role="status">{t("busy")}</p>}
-      {value && tab === "dash" && <Stats s={value} review={review} />}
+      {value && tab === "dash" && (
+        <Stats s={value} review={review} move={move} />
+      )}
       {value && searchable && !value.length && (
         <p>{t(tab === "customers" && !asked ? "customersHint" : "noMatch")}</p>
       )}
@@ -128,12 +138,27 @@ export default function Admin({
       {value &&
         tab === "deals" &&
         value.map((d: any) => <DealRow key={d.id} d={d} act={act} />)}
+      {value && tab === "appeals" && !value.length && <p>{t("noAppeals")}</p>}
+      {value &&
+        tab === "appeals" &&
+        value.map((s: any) => <AppealRow key={s.id} s={s} act={act} />)}
+      {value &&
+        tab === "reviews" &&
+        value.map((r: any) => <ReviewRow key={r.id} r={r} act={act} />)}
       {value && tab === "settings" && <Rules s={value} act={act} />}
       {value && tab === "log" && <Log rows={value} />}
     </div>
   );
 }
-function Stats({ s, review }: { s: any; review: () => void }) {
+function Stats({
+  s,
+  review,
+  move,
+}: {
+  s: any;
+  review: () => void;
+  move: (tab: string) => void;
+}) {
   const t = useTranslations(),
     done = s.collected + s.missed;
   const share = (n: number) =>
@@ -143,6 +168,16 @@ function Stats({ s, review }: { s: any; review: () => void }) {
       {s.pending > 0 && (
         <button className="primary" onClick={review}>
           {t("toReview", { n: s.pending })}
+        </button>
+      )}
+      {s.appeals > 0 && (
+        <button className="primary" onClick={() => move("appeals")}>
+          {t("toAppeals", { n: s.appeals })}
+        </button>
+      )}
+      {s.reported > 0 && (
+        <button className="primary" onClick={() => move("reviews")}>
+          {t("toReported", { n: s.reported })}
         </button>
       )}
       <p>{t("last30")}</p>
@@ -393,6 +428,75 @@ function DealRow({ d, act }: { d: any; act: Act }) {
     </article>
   );
 }
+function AppealRow({ s, act }: { s: any; act: Act }) {
+  const t = useTranslations(),
+    moment = useMoment();
+  return (
+    <article className="shop">
+      <h2>{s.title}</h2>
+      <p>
+        {s.shop} · {t("st_" + s.status)} · {moment(s.created)}
+      </p>
+      <p>{s.email}</p>
+      <p className="notice">“{s.appeal}”</p>
+      <div className="row">
+        <Ask
+          label="waive"
+          hint="waiveHint"
+          run={(note) => act("waive_strike", { target: s.id, note })}
+        />
+        <Ask
+          label="rejectAppeal"
+          hint="rejectAppealHint"
+          run={(note) => act("reject_appeal", { target: s.id, note })}
+        />
+      </div>
+    </article>
+  );
+}
+function ReviewRow({ r, act }: { r: any; act: Act }) {
+  const t = useTranslations(),
+    moment = useMoment();
+  return (
+    <article className="shop">
+      <div className="row">
+        <h2>{r.shop}</h2>
+        {(!!r.hidden || !!r.reported) && (
+          <span className="badge st_expired">
+            {t(r.hidden ? "hiddenReview" : "reportedReview")}
+          </span>
+        )}
+      </div>
+      <p>
+        {t("starCount", { n: r.stars })} · {moment(r.created)}
+      </p>
+      {r.words && <p>“{r.words}”</p>}
+      {r.reply && (
+        <p>
+          <strong>{t("shopReply")}</strong> {r.reply}
+        </p>
+      )}
+      {r.hidden ? (
+        <button onClick={() => act("show_review", { target: r.id })}>
+          {t("showReview")}
+        </button>
+      ) : (
+        <div className="row">
+          {!!r.reported && (
+            <button onClick={() => act("keep_review", { target: r.id })}>
+              {t("keepReview")}
+            </button>
+          )}
+          <Ask
+            label="hideReview"
+            hint="hideReviewHint"
+            run={(note) => act("hide_review", { target: r.id, note })}
+          />
+        </div>
+      )}
+    </article>
+  );
+}
 function Rules({ s, act }: { s: any; act: Act }) {
   const t = useTranslations();
   return (
@@ -403,7 +507,12 @@ function Rules({ s, act }: { s: any; act: Act }) {
         const form = new FormData(e.currentTarget);
         act(
           "save_settings",
-          Object.fromEntries([...form].map(([k, v]) => [k, Number(v)])),
+          Object.fromEntries(
+            [...form].map(([k, v]) => [
+              k,
+              k === "referral_reward" ? v : Number(v),
+            ]),
+          ),
         );
       }}
     >
@@ -415,6 +524,7 @@ function Rules({ s, act }: { s: any; act: Act }) {
           ["strike_days", 1, 365],
           ["ban_days", 1, 365],
           ["reminder_minutes", 5, 60],
+          ["referral_days", 1, 365],
         ] as const
       ).map(([k, min, max]) => (
         <label key={k}>
@@ -429,6 +539,16 @@ function Rules({ s, act }: { s: any; act: Act }) {
           />
         </label>
       ))}
+      <label>
+        {t("set_referral_reward")}
+        <select name="referral_reward" defaultValue={s.referral_reward}>
+          {["slot", "pardon", "off"].map((k) => (
+            <option key={k} value={k}>
+              {t("reward_" + k)}
+            </option>
+          ))}
+        </select>
+      </label>
       <button className="primary">{t("save_changes")}</button>
     </form>
   );

@@ -4,6 +4,7 @@ import { cancel, counter, mine, reserve, scan, settle } from "./reservations";
 import { announce, notices } from "./notices";
 import { admin } from "./admin";
 import { tools } from "./tools";
+import { perks } from "./perks";
 import { priceAt } from "../lib/features";
 export function check(
   ok: unknown,
@@ -104,7 +105,9 @@ function listing(d: any) {
     lng,
     bag = false,
     drop = null,
+    grams = null,
   } = d;
+  check(grams === null || integer(grams, 50000));
   check(
     typeof bag === "boolean" &&
       !(bag && stock === null) &&
@@ -173,6 +176,7 @@ function listing(d: any) {
     lng,
     bag,
     drop: drop && { floor: drop.floor, hours: drop.hours },
+    grams,
   });
 }
 /** Saves a new deal. A later "opens" keeps it hidden until then. */
@@ -217,7 +221,7 @@ const ACCESS =
 export async function market(db: D1Database) {
   const { results } = await db
     .prepare(
-      "SELECT d.id,d.business,d.details,d.stock,b.featured,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? AND d.opens<=? ORDER BY d.stock=0,d.ends LIMIT 200",
+      "SELECT d.id,d.business,d.details,d.stock,b.featured,b.features,b.stamp_goal,b.stamp_reward,(SELECT round(avg(stars),1) FROM reviews WHERE business=b.id AND hidden=0) AS rating,(SELECT count(*) FROM reviews WHERE business=b.id AND hidden=0) AS ratings,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? AND d.opens<=? ORDER BY d.stock=0,d.ends LIMIT 200",
     )
     .bind(Date.now(), Date.now())
     .all<any>();
@@ -256,6 +260,12 @@ function present(r: any) {
     hours,
     pic,
     featured: !!r.featured,
+    rating: r.rating ?? null,
+    ratings: r.ratings || 0,
+    stamps:
+      r.stamp_goal && r.features.includes('"stamps"')
+        ? { goal: r.stamp_goal, reward: r.stamp_reward }
+        : null,
   };
 }
 export async function execute(
@@ -429,7 +439,7 @@ export async function execute(
     case "my_shops":
       return (
         await q(
-          "SELECT b.id,a.details,b.trial_end,b.subscription,b.suspended,b.suspend_reason,b.free_until,b.tell_followers,b.features,(SELECT count(*) FROM follows WHERE business=b.id) AS followers,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
+          "SELECT b.id,a.details,b.trial_end,b.subscription,b.suspended,b.suspend_reason,b.free_until,b.tell_followers,b.features,b.stamp_goal,b.stamp_reward,(SELECT count(*) FROM follows WHERE business=b.id) AS followers,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
           uid,
         ).all<any>()
       ).results.map((r) => ({
@@ -441,6 +451,7 @@ export async function execute(
         followers: r.followers,
         tell: !!r.tell_followers,
         features: JSON.parse(r.features),
+        rule: { goal: r.stamp_goal, reward: r.stamp_reward },
         role: r.role,
         ...(r.role === "owner"
           ? { trial_end: r.trial_end, customer: !!r.subscription }
@@ -521,8 +532,11 @@ export async function execute(
       return true;
     }
     default: {
-      const done = await tools(env, user, action, body);
-      return done === undefined ? notices(env, uid, action, body) : done;
+      for (const part of [tools, perks]) {
+        const done = await part(env, user, action, body);
+        if (done !== undefined) return done;
+      }
+      return notices(env, uid, action, body);
     }
   }
 }

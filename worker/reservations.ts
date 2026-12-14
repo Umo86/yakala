@@ -2,6 +2,7 @@ import type { Config } from "./billing";
 import { check, londonDay } from "./store";
 import { priceAt } from "../lib/features";
 import { pick, random, same, sign } from "./secure";
+import { rewardToken } from "./perks";
 const HOUR = 3600000,
   GRACE = 5 * 60000;
 // No characters that are easily confused when read aloud or typed.
@@ -44,13 +45,14 @@ export async function reserve(env: Config, uid: string, body: any) {
   // can never be given the same last item.
   const made = await bind(
     env,
-    `INSERT INTO reservations(id,deal,business,customer,quantity,price,title,created,starts,expires,code,nonce)
+    `INSERT INTO reservations(id,deal,business,customer,quantity,price,title,created,starts,expires,code,nonce,original,grams)
      SELECT ?,d.id,d.business,p.id,?,?,json_extract(d.details,'$.title'),?,
       MAX(?,unixepoch(json_extract(d.details,'$.starts'))*1000),
-      MIN(d.ends,MAX(?,unixepoch(json_extract(d.details,'$.starts'))*1000)+json_extract(d.details,'$.minutes')*60000),?,?
+      MIN(d.ends,MAX(?,unixepoch(json_extract(d.details,'$.starts'))*1000)+json_extract(d.details,'$.minutes')*60000),?,?,
+      json_extract(d.details,'$.original'),coalesce(json_extract(d.details,'$.grams'),0)
      FROM deals d JOIN active_shops b ON b.id=d.business JOIN profiles p ON p.id=? JOIN settings s
      WHERE d.id=? AND d.ended=0 AND d.ends>? AND d.opens<=? AND d.details=? AND d.stock>=? AND p.banned_until<=?
-      AND (SELECT count(*) FROM reservations WHERE customer=p.id AND status='reserved')<s.max_open
+      AND (SELECT count(*) FROM reservations WHERE customer=p.id AND status='reserved')<s.max_open+(p.extra_until>?)
       AND (SELECT count(*) FROM reservations WHERE customer=p.id AND created>?)<10`,
     key,
     quantity,
@@ -67,15 +69,17 @@ export async function reserve(env: Config, uid: string, body: any) {
     deal.details,
     quantity,
     now,
+    now,
     now - HOUR,
   ).run();
   if (made.meta.changes) return key;
   const why = await bind(
     env,
     `SELECT p.banned_until>? AS banned,
-      (SELECT count(*) FROM reservations WHERE customer=p.id AND status='reserved')>=s.max_open AS full,
+      (SELECT count(*) FROM reservations WHERE customer=p.id AND status='reserved')>=s.max_open+(p.extra_until>?) AS full,
       (SELECT count(*) FROM reservations WHERE customer=p.id AND created>?)>=10 AS many
      FROM profiles p JOIN settings s WHERE p.id=?`,
+    now,
     now,
     now - HOUR,
     uid,
@@ -91,10 +95,13 @@ export async function mine(env: Config, uid: string) {
   await expire(env, now);
   const { results } = await bind(
     env,
-    `SELECT r.id,r.title,r.quantity,r.price,r.status,r.created,r.starts,r.expires,r.code,r.nonce,
+    `SELECT r.id,r.title,r.quantity,r.price,r.status,r.created,r.starts,r.expires,r.code,r.nonce,r.settled,
+      v.stars,v.words,v.reply,v.hidden AS review_hidden,
+      EXISTS (SELECT 1 FROM memberships WHERE profile=r.customer AND business=r.business) AS staff,
       json_extract(d.details,'$.photo') AS photo,json_extract(a.details,'$.name') AS shop,
       json_extract(a.details,'$.address')||', '||json_extract(a.details,'$.postcode') AS address
      FROM reservations r JOIN deals d ON d.id=r.deal JOIN applications a ON a.id=r.business
+      LEFT JOIN reviews v ON v.reservation=r.id
      WHERE r.customer=? ORDER BY r.status='reserved' DESC,r.created DESC LIMIT 40`,
     uid,
   ).all<any>();
@@ -106,9 +113,16 @@ export async function mine(env: Config, uid: string) {
     now,
     uid,
   ).first<any>();
+  const strikes = await bind(
+    env,
+    "SELECT s.id,r.title,json_extract(a.details,'$.name') AS shop,r.status,s.created,s.expires,s.appeal,s.answer FROM strikes s JOIN reservations r ON r.id=s.reservation JOIN applications a ON a.id=r.business WHERE s.customer=? AND s.waived=0 AND s.expires>? ORDER BY s.created DESC",
+    uid,
+    now,
+  ).all();
   return {
     now,
     ...standing,
+    strike_rows: strikes.results,
     rows: await Promise.all(
       results.map(async ({ nonce, code, ...r }) =>
         r.status === "reserved"
@@ -166,6 +180,29 @@ export async function scan(env: Config, uid: string, body: any) {
   check(member, 403);
   await expire(env, now);
   const text = payload.trim();
+  const typed = text.toUpperCase().replace(/[\s-]/g, ""),
+    signed = text.startsWith("yakala-reward.");
+  // Reward codes start with S, which reservation codes never contain.
+  if (signed || /^S[A-Z0-9]{5}$/.test(typed)) {
+    const key = text.split(".")[1] || "";
+    check(!signed || same(text, await rewardToken(env, key)), 400, "bad_scan");
+    const find = "SELECT id,words,used,business FROM rewards WHERE ";
+    const reward = await (
+      signed
+        ? bind(env, find + "id=?", key)
+        : bind(
+            env,
+            find +
+              "code=? AND business=? ORDER BY used IS NOT NULL,created LIMIT 1",
+            typed,
+            shop,
+          )
+    ).first<any>();
+    check(reward, 404, "bad_scan");
+    check(reward.business === shop, 409, "other_shop");
+    const { id, words, used } = reward;
+    return { now, reward: { id, words, used: !!used } };
+  }
   let row: any;
   if (text.startsWith("yakala.")) {
     const nonce = text.split(".")[1] || "";
@@ -185,7 +222,7 @@ export async function scan(env: Config, uid: string, body: any) {
         "WHERE r.business=? AND r.code=? ORDER BY r.status='reserved' DESC,r.created DESC LIMIT 1",
       uid,
       shop,
-      text.toUpperCase().replace(/[\s-]/g, ""),
+      typed,
     ).first();
   check(row, 404, "bad_scan");
   row = { ...row };

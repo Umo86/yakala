@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Clock3, MapPin, Navigation, Store } from "lucide-react";
 import QRCode from "qrcode";
 import { db, problem } from "./account";
 import { london } from "../lib/market";
+import { Rate, Strikes } from "./perks";
 
 export type Booking = {
   id: string;
@@ -18,6 +19,12 @@ export type Booking = {
   photo?: string;
   shop?: string;
   address?: string;
+  settled?: number;
+  stars?: number | null;
+  words?: string | null;
+  reply?: string | null;
+  review_hidden?: number | null;
+  staff?: number;
 };
 type Standing = {
   offset: number;
@@ -26,6 +33,7 @@ type Standing = {
   strike_days: number;
   ban_days: number;
   banned_until: number;
+  strike_rows: any[];
   rows: Booking[];
 };
 export const pounds = (pence: number) => "£" + (pence / 100).toFixed(2);
@@ -182,6 +190,7 @@ export default function Reservations({
           </p>
         )
       )}
+      <Strikes rows={data.strike_rows} done={load} />
       {error && <p role="alert">{t(error)}</p>}
       {open.map((r) => (
         <Ticket key={r.id} row={r} now={now} cancel={() => cancel(r.id)} />
@@ -198,20 +207,29 @@ export default function Reservations({
         <>
           <h2>{t("history")}</h2>
           {past.map((r) => (
-            <article className="pastRow" key={r.id}>
-              <img src={r.photo} alt="" />
-              <div>
-                <strong>
-                  {r.quantity} × {r.title}
-                </strong>
-                <p>
-                  {r.shop} · {pounds(r.price * r.quantity)} · {moment(r.starts)}
-                </p>
-              </div>
-              <span className={"badge st_" + r.status}>
-                {t("st_" + r.status)}
-              </span>
-            </article>
+            <Fragment key={r.id}>
+              <article className="pastRow">
+                <img src={r.photo} alt="" />
+                <div>
+                  <strong>
+                    {r.quantity} × {r.title}
+                  </strong>
+                  <p>
+                    {r.shop} · {pounds(r.price * r.quantity)} ·{" "}
+                    {moment(r.starts)}
+                  </p>
+                </div>
+                <span className={"badge st_" + r.status}>
+                  {t("st_" + r.status)}
+                </span>
+              </article>
+              {r.status === "collected" &&
+                !r.staff &&
+                !offline &&
+                now < r.settled! + 90 * 86400000 && (
+                  <Rate row={r} done={load} />
+                )}
+            </Fragment>
           ))}
         </>
       )}

@@ -1,5 +1,5 @@
 /** Extras a shop can switch on. Everything is off until the owner chooses it. */
-export const features = ["templates", "schedule", "bags", "drops"];
+export const features = ["templates", "schedule", "bags", "drops", "stamps"];
 const HOUR = 3600000,
   STEPS = 4;
 export type Drop = { floor: number; hours: number };

@@ -47,6 +47,18 @@ Customers hear when a reservation is confirmed, about to run out, expired, marke
 
 Follower messages are off until the shop owner turns them on under Optional features, and are limited to one every 3 hours per shop. Saved searches send at most 5 messages a day per customer. Reminders depend on the job that runs every minute, so locally trigger it with `curl "http://localhost:8790/cdn-cgi/local/scheduled?cron=*+*+*+*+*"`.
 
+## Reviews, rewards and personal data
+
+These live in worker/perks.ts and app/perks.tsx; the rules are applied by triggers in migration 0006.
+
+- Reviews: one for each collected reservation, within 90 days, shown without a name. Staff cannot review their own shop. Owners can reply, staff can report, and admins can hide a review with a reason.
+- Savings: compares the price paid with the original price. Food weight counts only when the shop enters it on the deal.
+- Invite a friend: the person who invited is rewarded when the friend, who must be new, first collects. Admins choose the reward under Settings: one more open reservation for a number of days (the default), one missed pickup forgiven, or none.
+- Strike disputes: one for each active strike. Admins either remove the strike or keep it with a reason the customer sees.
+- Your data: customers can download a JSON copy or delete their account. Deleting keeps past reservations in the shops' figures, joined only to a random ID, and keeps admin log entries, which can contain an email address. If reservations are paused, a keyed hash of the email is kept until the pause ends. An owner's shop closes too; an active Stripe subscription must be cancelled first.
+
+The seed adds customer@yakala.test, with sample reviews, and a stamp card at Anadolu Bakery.
+
 ## Admin panel
 
 Sign in as an admin, then Account → Administrator. Admins can see totals, suspend or restore shops and customers, give a shop free access until a date, show a shop first on the homepage, remove strikes and deals, and change the reservation rules. Every change is written to a log that cannot be edited, in the same transaction as the change.
@@ -59,7 +71,7 @@ Only a verified webhook followed by a current Stripe subscription lookup grants 
 
 ## Current scope
 
-Applications, review, marketplace filters, postcode search, mapping, listing management and test billing are implemented. Maps use OpenStreetMap by default with an optional public Mapbox token. Postcodes are looked up with postcodes.io. Sign-in, reservations, QR collection, expiry and strikes work in the connected build. The listing feed is capped at 200 entries. Notifications and the admin panel work in the connected build too. Business dashboards, templates, scheduling, staff invitations and branches remain future work.
+Applications, review, marketplace filters, postcode search, mapping, listing management and test billing are implemented. Maps use OpenStreetMap by default with an optional public Mapbox token. Postcodes are looked up with postcodes.io. Sign-in, reservations, QR collection, expiry and strikes work in the connected build. The listing feed is capped at 200 entries. Notifications and the admin panel work in the connected build too. Branches, paid boosts, recurring offers and the legal pages remain future work.
 
 ## Vendor profiles
 
@@ -74,6 +86,8 @@ Owners switch these on under Manage deals → Optional features; each is off by 
 - Templates: save a deal and repost it. Deals with a use-by or best-before date always ask for new dates.
 - Scheduled deals: hidden until the chosen time; the every-minute job then tells followers.
 - Surprise bag and automatic price drops: the price falls in four steps to the owner's lowest price (lib/features.ts). A reservation keeps the price at which it was made.
+
+- Stamp cards: one stamp for each collection, whatever the quantity. A full card becomes a reward with its own code, scanned or typed in the same place as reservation codes. A reward keeps the wording it was earned with, even if the owner changes the rule or switches the cards off.
 
 Sales figures, the CSV download, staff invitations and removal are always available to owners, never to staff. The export contains no customer details.
 

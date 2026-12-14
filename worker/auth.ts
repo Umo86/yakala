@@ -2,6 +2,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import type { Config } from "./billing";
 import { check } from "./store";
 import { digest, pick, random, same, sign } from "./secure";
+import { bar } from "./perks";
 const MINUTE = 60000,
   SESSION = 60 * 86400000,
   CODE_LIFE = 10 * MINUTE;
@@ -37,9 +38,9 @@ export async function identity(env: Config, req: Request) {
 }
 async function start(env: Config, req: Request, email: string) {
   await env.DB.prepare(
-    "INSERT INTO profiles(id,email) VALUES(?,?) ON CONFLICT(email) DO NOTHING",
+    "INSERT INTO profiles(id,email,created,banned_until) VALUES(?,?,?,coalesce((SELECT until FROM bars WHERE hash=?),0)) ON CONFLICT(email) DO NOTHING",
   )
-    .bind(crypto.randomUUID(), email)
+    .bind(crypto.randomUUID(), email, Date.now(), await bar(env, email))
     .run();
   const person = await env.DB.prepare(
     "SELECT suspended FROM profiles WHERE email=?",
@@ -270,4 +271,5 @@ export async function tidy(db: D1Database, now: number) {
     .bind(now - 120 * MINUTE)
     .run();
   await db.prepare("DELETE FROM sessions WHERE expires<?").bind(now).run();
+  await db.prepare("DELETE FROM bars WHERE until<?").bind(now).run();
 }

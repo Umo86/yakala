@@ -8,6 +8,7 @@ import { db, problem } from "./account";
 import Counter from "./counter";
 import { Features, Sales, Staff, Templates } from "./tools";
 import { useMoment } from "./reservations";
+import { ReviewDesk } from "./perks";
 import {
   shops,
   Shop,
@@ -169,6 +170,7 @@ export default function Post({
                   }}
                 />
               )}
+              {db && <ReviewDesk key={"reviews-" + shop.id} shop={shop} />}
               {db && shop.role === "owner" && (
                 <>
                   <Sales key={"sales-" + shop.id} shop={shop} />
@@ -396,6 +398,10 @@ function Editor({
         drop:
           !offer && drop
             ? { floor: Math.round(+v("floor") * 100), hours: +v("hours") }
+            : null,
+        grams:
+          food && !offer && +v("weight")
+            ? Math.round(+v("weight") * 1000)
             : null,
       };
       if (details.drop && details.drop.floor >= price) throw Error("badFloor");
@@ -686,6 +692,19 @@ function Editor({
                 </label>
               ))}
             </div>
+            {!offer && (
+              <label>
+                {t("weight")}
+                <input
+                  name="weight"
+                  type="number"
+                  min=".01"
+                  max="50"
+                  step=".01"
+                  defaultValue={d?.grams ? d.grams / 1000 : ""}
+                />
+              </label>
+            )}
             <div className="pair">
               <label>
                 {t("useBy")}

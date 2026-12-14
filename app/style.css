@@ -1799,6 +1799,168 @@ button:disabled {
     white-space: nowrap;
   }
 }
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+}
+.rating svg,
+.stars svg,
+.pickStars svg {
+  color: #a35a00;
+}
+.rating span {
+  font-weight: 450;
+  color: #55645c;
+}
+.stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.rateBox {
+  padding: 4px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.rateBox p,
+.strikes p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.rateBox textarea,
+.strikes textarea {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  margin: 6px 0;
+  padding: 12px;
+  border: 1px solid #aebeb6;
+  border-radius: 12px;
+  background: white;
+}
+.rateBox button:not(.primary, .danger),
+.strikes button:not(.primary),
+.reviews .row button:not(.primary) {
+  border: 1px solid #aebeb6;
+  border-radius: 24px;
+  padding: 0 18px;
+}
+.pickStars {
+  display: flex;
+  border: 0;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.pickStars legend {
+  font-weight: 650;
+}
+.pickStars label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  cursor: pointer;
+}
+.pickStars input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.pickStars label:focus-within {
+  outline: 3px solid var(--green);
+  border-radius: 10px;
+}
+.reply {
+  padding: 10px 14px;
+  background: #f4f8f5;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.reviews article,
+.reviews article:hover {
+  padding: 16px;
+  margin: 12px 0;
+  box-shadow: none;
+  transform: none;
+  overflow-wrap: anywhere;
+}
+section.reviews {
+  margin-top: 30px;
+}
+section.reviews h2 {
+  font-size: 22px;
+  font-weight: 750;
+}
+.reviews small {
+  padding: 0;
+  background: none;
+  color: #55645c;
+  font-weight: 450;
+}
+.reviews article p {
+  margin: 8px 0;
+}
+.strikes {
+  margin: 12px 0;
+}
+.strikes summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-top: 12px;
+  font-weight: 650;
+}
+.perks {
+  max-width: 860px;
+}
+.perks h2 svg,
+.stampLine svg {
+  flex: none;
+  color: var(--green);
+}
+.perks .shop > .primary,
+.perks .ticketCode,
+.extra > .primary {
+  margin: 12px 0;
+}
+.perks .figures {
+  margin: 14px 0;
+}
+.refLink {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.stampCard {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.stampCard a {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.dots i {
+  width: 28px;
+  height: 28px;
+  border: 2px dashed #8ea398;
+  border-radius: 50%;
+}
+.dots .on {
+  border: 0;
+  background: var(--green);
+}
+.reward .ticketCode {
+  border-radius: 16px;
+}
 @media (max-width: 374px) {
   header .logo {
     font-size: 21px;
