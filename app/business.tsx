@@ -8,9 +8,10 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { db } from "./account";
-import { PaperLinks } from "./legal";
+import { PaperLinks } from "./papers";
 import { useOptions } from "./options";
-import { shopInvite, type Start } from "./growth";
+import type { Start } from "./growth";
+import { shopInvite } from "../lib/arrivals";
 import {
   type Application,
   type Details,

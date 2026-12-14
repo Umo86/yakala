@@ -5,14 +5,15 @@ import { useOptions } from "./options";
 import { PlanPicker } from "./plans";
 import { Boost, Branches } from "./branches";
 import { Deal } from "../lib/catalog";
-import { EditShop } from "./vendors";
+import { EditShop } from "./editshop";
 import { db, problem } from "./account";
 import Counter from "./counter";
 import { Features, Sales, Staff, Templates } from "./tools";
 import { useMoment } from "./reservations";
 import { ReviewDesk } from "./perks";
 import { MostWanted, ShareBadge } from "./daily";
-import { offerDetails, OfferFields, useWhen } from "./offers";
+import { useWhen } from "./offers";
+import { offerDetails, OfferFields } from "./offerform";
 import { InviteShop, MonthReport, PostAgain } from "./growth";
 import {
   shops,

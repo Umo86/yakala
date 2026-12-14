@@ -23,7 +23,6 @@ import tr from "../messages/tr.json";
 import { areas, catalog, Deal } from "../lib/catalog";
 import { Flag } from "./flag";
 import { Account, useAccount } from "./account";
-import Business from "./business";
 import { db, problem } from "./account";
 import { Toolbar, Locate, MapView } from "./discovery";
 import {
@@ -38,23 +37,35 @@ import {
   district,
 } from "../lib/market";
 import { matches } from "../lib/market";
-import Post from "./post";
 import Reservations, { forgetReservations, useMoment } from "./reservations";
 import { ArrowRight, ArrowLeft } from "lucide-react";
 import { Banner, Vendors, Storefront, directory } from "./vendors";
-import Dashboard from "./dashboard";
-import Admin from "./admin";
-import Inbox from "./inbox";
-import { Invitations } from "./tools";
-import { keepReferral, Perks, Privacy, ShopReviews } from "./perks";
+import { ShopReviews } from "./reviews";
+import { screen } from "./lazy";
+import { InstallCard } from "./install";
+import { countVisit } from "../lib/install";
+import { keepReferral, keepShopInvite } from "../lib/arrivals";
 import { Bell } from "lucide-react";
-import { Join, keepShopInvite, Unclaimed, type Start } from "./growth";
-import Legal, { PaperLinks, papers } from "./legal";
+import type { Start } from "./growth";
+import { PaperLinks, papers } from "./papers";
 import { ReportProblem } from "./safety";
 import { Countdown, Share, Wishes } from "./daily";
 import { Limits, OfferPass, Reach, useWhen } from "./offers";
 import { inDeal } from "../lib/products";
 import { loadOptions, useOptions } from "./options";
+// Most visitors never open these, so they are not part of the first download.
+const openPost = () => import("./post").then((m) => m.default),
+  Post = screen(openPost),
+  Business = screen(() => import("./business").then((m) => m.default)),
+  Admin = screen(() => import("./admin").then((m) => m.default)),
+  Dashboard = screen(() => import("./dashboard").then((m) => m.default)),
+  Inbox = screen(() => import("./inbox").then((m) => m.default)),
+  Legal = screen(() => import("./legal").then((m) => m.default)),
+  Perks = screen(() => import("./perks").then((m) => m.Perks)),
+  Privacy = screen(() => import("./perks").then((m) => m.Privacy)),
+  Join = screen(() => import("./growth").then((m) => m.Join)),
+  Unclaimed = screen(() => import("./growth").then((m) => m.Unclaimed)),
+  Invitations = screen(() => import("./tools").then((m) => m.Invitations));
 export default function Page() {
   const [lang, L] = useState("en");
   useEffect(() => {
@@ -99,10 +110,13 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     [resume, setResume] = useState(false),
     [failedSign, setFailedSign] = useState(false),
     [told, setTold] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null),
+    main = useRef<HTMLElement>(null),
+    panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     A(areas[Number(localStorage.area)] ? Number(localStorage.area) : 0);
     F(JSON.parse(localStorage.favorites || "[]"));
+    countVisit();
     if (db) {
       keepReferral();
       keepShopInvite();
@@ -121,8 +135,12 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     }
   }, []);
   useEffect(() => {
-    if (modal) dialog.current?.showModal();
-    else dialog.current?.close();
+    if (!modal) dialog.current?.close();
+    // When one step replaces another, the button that was pressed is gone.
+    else if (dialog.current?.open) {
+      if (!panel.current?.contains(document.activeElement))
+        panel.current?.focus();
+    } else dialog.current?.showModal();
   }, [modal]);
   const [route, setRoute] = useState("");
   useEffect(() => {
@@ -142,6 +160,22 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     all = route === "#shops",
     paper = papers.find((k) => route === "#" + k),
     joining = route === "#business" || route.startsWith("#claim/");
+  const screenKey = [role, route, view].join(),
+    last = useRef("");
+  useEffect(() => {
+    // Keyboard and screen reader users start at the top of each new screen.
+    if (last.current && last.current !== screenKey) {
+      const on = document.activeElement;
+      if (!(on?.matches("input,textarea,select") && main.current?.contains(on)))
+        main.current?.focus({ preventScroll: true });
+    }
+    last.current = screenKey;
+  }, [screenKey]);
+  const works = account.assigned.some((r) => r !== "admin");
+  useEffect(() => {
+    // Shops post in a hurry, so their screen is fetched before they open it.
+    if (works) openPost().catch(() => {});
+  }, [works]);
   // The application an owner is about to fill in, kept while they sign in.
   const [starting, setStarting] = useState<Start | null>(null),
     [signFirst, setSignFirst] = useState(false),
@@ -271,6 +305,31 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
       .toLocaleLowerCase(lang)
       .includes(term.trim().toLocaleLowerCase(lang)),
   );
+  const heading = role
+    ? t(
+        (
+          {
+            post: "manage",
+            apply: "join",
+            review: "queue",
+            inbox: "alerts",
+            perks: "perks",
+            privacy: "yourData",
+          } as Record<string, string>
+        )[role] || role,
+      )
+    : paper
+      ? t("paper_" + paper)
+      : joining
+        ? t("join")
+        : all
+          ? t("allShops")
+          : shopRoute
+            ? group?.d.shop
+            : view !== "discover" && t(view);
+  useEffect(() => {
+    document.title = heading ? heading + " · Yakala" : "Yakala";
+  }, [heading]);
   const show = (d: Deal) => {
     D(d);
     setQuantity(1);
@@ -404,7 +463,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     </form>
   );
   const nav = (
-    <nav>
+    <nav aria-label={t("menu")}>
       {[Compass, Heart, Ticket].map((Icon, i) => {
         const k = ["discover", "saved", "book"][i];
         return (
@@ -427,6 +486,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           <button
             key={code}
             aria-label={code === "tr" ? "Türkçe" : "English"}
+            lang={code}
             aria-pressed="true"
           >
             <Flag code={code} />
@@ -441,6 +501,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
   );
   return (
     <>
+      <button className="skip" onClick={() => main.current?.focus()}>
+        {t("skip")}
+      </button>
       <header>
         <div className="wrap row">
           <button className="logo" onClick={() => go("discover")}>
@@ -479,7 +542,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main className="wrap" ref={main} tabIndex={-1}>
         {db && account.invites.length > 0 && (
           <Invitations invites={account.invites} done={account.reload} />
         )}
@@ -603,7 +666,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
             )}
             {shopRoute && group && (
               <Storefront
-                key={group.d.shopId}
+                key={"front-" + group.d.shopId}
                 group={group}
                 visit={visit}
                 others={groups.filter(
@@ -653,8 +716,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 <Banner groups={groups} visit={visit}>
                   {searchBox}
                 </Banner>
-                {!!groups.length && (
+                {(!!groups.length || !loaded) && (
                   <Vendors
+                    waiting={!loaded}
                     groups={groups}
                     visit={visit}
                     full={false}
@@ -762,6 +826,12 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   ) && <p role="status">{t(told)}</p>}
               </div>
             )}
+            {db && home && <InstallCard back />}
+            {loaded && !shopRoute && !all && !(db && view === "book") && (
+              <p role="status" className="sr-only">
+                {t("found", { n: list.length })}
+              </p>
+            )}
             {failed && (
               <button onClick={refresh}>
                 {t("failed")} {t("refresh")}
@@ -792,7 +862,12 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                       </button>
                     )}
                     <button className="card" onClick={() => show(d)}>
-                      <img src={d.photo} alt="" />
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        src={d.photo}
+                        alt=""
+                      />
                       <b>−{d.discount}%</b>
                       {info(d, !shopRoute)}
                     </button>
@@ -816,7 +891,10 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               </div>
             )}
             {db && shopRoute && group && (
-              <ShopReviews key={group.d.shopId} shop={group.d.shopId!} />
+              <ShopReviews
+                key={"reviews-" + group.d.shopId}
+                shop={group.d.shopId!}
+              />
             )}
             {db && view === "book" && !shopRoute && !all && (
               <Reservations
@@ -889,6 +967,13 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
       </main>
       <dialog
         ref={dialog}
+        aria-label={
+          modal === "area"
+            ? t("where")
+            : modal === "deal" || modal === "offer"
+              ? detail.title || t(detail.key)
+              : t(account.email ? "account" : "sign")
+        }
         onCancel={() => {
           setResume(false);
           setSignFirst(false);
@@ -901,7 +986,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           }
         }}
       >
-        <div className="panel">
+        <div className="panel" ref={panel} tabIndex={-1}>
           <div className="row">
             {language}
             <button

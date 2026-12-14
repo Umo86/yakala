@@ -240,7 +240,7 @@ export function MapView({
       <div className="mapList">
         {rows.map((d) => (
           <button key={d.id} onClick={() => open(d)}>
-            <img src={d.photo} alt="" />
+            <img loading="lazy" src={d.photo} alt="" />
             <span>
               {d.title || t(d.key)}
               <p>{d.shop}</p>

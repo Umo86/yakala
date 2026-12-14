@@ -1,4 +1,5 @@
-import { catalog, Deal } from "./catalog";
+import { boot } from "./install";
+import { catalog, Deal, centres } from "./catalog";
 import { db } from "../app/account";
 import { openNow } from "./features";
 export type Point = { lat: number; lng: number };
@@ -37,11 +38,7 @@ export type Shop = {
   parent?: string | null;
   main_shop?: string | null;
 };
-export const centres = [
-  { lat: 51.577, lng: -0.098 },
-  { lat: 51.597, lng: -0.109 },
-  { lat: 51.547, lng: -0.075 },
-];
+export { centres };
 export const diet = ["halal", "vegetarian", "vegan"];
 export const tags = [...diet, "dine_in", "takeaway", "now"];
 export const blank = {
@@ -95,18 +92,18 @@ export const distances = (p: Point, q: Point) =>
         (p.lng - q.lng) * Math.cos((p.lat * Math.PI) / 180),
       ),
   ) / 10;
+// Building a formatter is slow on phones, so it is built once.
+const clock = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/London",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 export const london = (date = new Date()) =>
-  new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/London",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  })
-    .format(date)
-    .replace(" ", "T");
+  clock.format(date).replace(" ", "T");
 export function instant(text: string) {
   const base = new Date(text + "Z");
   for (const n of [0, 3600000]) {
@@ -229,6 +226,12 @@ export function convert(d: any, s: Shop): Deal {
     distance: centres.map((p) => distances(d, p)),
   };
 }
+/** The answer the page asked for while the app was loading, used once. */
+async function firstDeals() {
+  const data = await boot().firstDeals;
+  boot().firstDeals = null;
+  return data ? { data, error: null } : db!.rpc("marketplace");
+}
 /** All open deals. With `early`, also those that open within a day. */
 export async function market(early = false): Promise<Deal[]> {
   if (!db)
@@ -237,7 +240,7 @@ export async function market(early = false): Promise<Deal[]> {
       ...JSON.parse(sessionStorage.getItem("profile-" + d.shopId) || "{}"),
     }));
   const [{ data, error }, soon] = await Promise.all([
-    db.rpc("marketplace"),
+    firstDeals(),
     early ? db.rpc("early_deals") : { data: [] },
   ]);
   if (error) throw error;

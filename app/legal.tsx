@@ -1,10 +1,9 @@
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft } from "lucide-react";
+import { PaperLinks, type PaperName } from "./papers";
 
 type Section = [heading: string, ...paragraphs: string[]];
 type Paper = { title: string; intro: string; sections: Section[] };
-export const papers = ["about", "terms", "privacy"] as const;
-export type PaperName = (typeof papers)[number];
 
 // Text in [square brackets] must be filled in before launch.
 const en: Record<PaperName, Paper> = {
@@ -271,24 +270,6 @@ const tr: Record<PaperName, Paper> = {
   },
 };
 
-export function PaperLinks({ apart = false }: { apart?: boolean }) {
-  const t = useTranslations();
-  return (
-    <span className="row paperLinks">
-      {papers
-        .filter((k) => !apart || k !== "about")
-        .map((k) => (
-          <a
-            key={k}
-            href={"#" + k}
-            {...(apart ? { target: "_blank", rel: "noreferrer" } : {})}
-          >
-            {t("paper_" + k)}
-          </a>
-        ))}
-    </span>
-  );
-}
 export default function Legal({
   name,
   back,

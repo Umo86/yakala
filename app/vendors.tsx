@@ -19,158 +19,16 @@ import {
   Flame,
   Coffee,
   Pizza,
-  Settings2,
   Stamp,
 } from "lucide-react";
 import type { Deal } from "../lib/catalog";
-import type { Shop } from "../lib/market";
 import { db } from "./account";
-import { Rating } from "./perks";
+import { Rating } from "./reviews";
 import { Hygiene } from "./safety";
 import { Reach } from "./offers";
 import { useKilos } from "./daily";
-import { ratings } from "../lib/business";
 import { useOptions } from "./options";
 
-export function EditShop({
-  shop,
-  refresh,
-}: {
-  shop: Shop;
-  refresh: () => Promise<void>;
-}) {
-  const t = useTranslations(),
-    [msg, set] = useState("");
-  const data = db
-    ? shop
-    : {
-        ...shop,
-        ...JSON.parse(sessionStorage.getItem("profile-" + shop.id) || "{}"),
-      };
-  const food = useOptions().isFood(shop.category);
-  return (
-    <details className="profileEditor">
-      <summary>
-        <Settings2 />
-        {t("profile")} · {shop.name}
-      </summary>
-      <form
-        className="shop"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const values = new FormData(e.currentTarget);
-          const details = {
-            hours: String(values.get("hours")).trim(),
-            bio: String(values.get("bio")).trim(),
-            publicPhone: String(values.get("publicPhone")).replace(
-              /[ ()-]/g,
-              "",
-            ),
-            booking: String(values.get("booking")).trim(),
-            ...(food
-              ? {
-                  hygiene: String(values.get("hygiene")),
-                  registered:
-                    !!data.registered || values.get("registered") === "on",
-                }
-              : {}),
-          };
-          if (
-            details.hours.length < 3 ||
-            (details.booking &&
-              !/^https:\/\/\S+\.\S+$/.test(details.booking)) ||
-            (details.publicPhone &&
-              !/^([+]44|0)\d{9,10}$/.test(details.publicPhone))
-          )
-            return set("badForm");
-          set("busy");
-          if (db) {
-            const { error } = await db.rpc("profile", {
-              shop: shop.id,
-              details,
-            });
-            if (error) return set("failed");
-          } else
-            sessionStorage.setItem(
-              "profile-" + shop.id,
-              JSON.stringify(details),
-            );
-          await refresh();
-          set("published");
-        }}
-      >
-        <strong>{shop.name}</strong>
-        <p>
-          {shop.address}, {shop.postcode}
-        </p>
-        <p>{t("publicNote")}</p>
-        <label>
-          {t("bio")}
-          <textarea name="bio" maxLength={300} defaultValue={data.bio} />
-        </label>
-        <label>
-          {t("hours")}
-          <textarea
-            name="hours"
-            required
-            minLength={3}
-            maxLength={350}
-            defaultValue={data.hours}
-          />
-        </label>
-        <label>
-          {t("publicPhone")}
-          <input
-            name="publicPhone"
-            type="tel"
-            defaultValue={data.publicPhone}
-            maxLength={24}
-          />
-        </label>
-        <label>
-          {t("bookingLink")}
-          <input
-            name="booking"
-            type="url"
-            placeholder="https://"
-            pattern="https://.+"
-            defaultValue={data.booking}
-            maxLength={350}
-          />
-        </label>
-        {food && (
-          <>
-            <label>
-              {t("hygiene")}
-              <select name="hygiene" defaultValue={data.hygiene || ""}>
-                {ratings.map((k) => (
-                  <option key={k} value={k}>
-                    {!k
-                      ? t("hygieneNone")
-                      : /^\d$/.test(k)
-                        ? t("hygieneOf", { n: k })
-                        : t("hygiene_" + k)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p>{t("hygieneHint")}</p>
-            {!data.registered && (
-              <label className="switch">
-                <input type="checkbox" name="registered" />
-                {t("registered")}
-              </label>
-            )}
-          </>
-        )}
-        <button className="primary" disabled={msg === "busy"}>
-          {t("update")}
-        </button>
-        {msg && <p role="status">{t(msg)}</p>}
-      </form>
-    </details>
-  );
-}
 export function Emblem({ d }: { d: Deal }) {
   const i = d.shopId === "sample" ? 0 : d.pic;
   const Icon = [Wheat, CakeSlice, Leaf, Flame, Coffee, Pizza][i] || Store;
@@ -203,7 +61,14 @@ export function Banner({
   const featured = groups[index % groups.length]?.d;
   return (
     <section className="banner">
-      {featured && <img className="heroPic" src={featured.photo} alt="" />}
+      {featured && (
+        <img
+          className="heroPic"
+          fetchPriority="high"
+          src={featured.photo}
+          alt=""
+        />
+      )}
       <div className="heroCopy">
         <div>
           {t("headline")} <em>{t("accent")}</em>
@@ -244,8 +109,9 @@ export function Vendors({
   groups,
   visit,
   full,
+  waiting,
   expand,
-}: Props & { full: boolean; expand: () => void }) {
+}: Props & { full: boolean; waiting?: boolean; expand: () => void }) {
   const t = useTranslations();
   return (
     <section id="directory" className="vendors">
@@ -259,9 +125,11 @@ export function Vendors({
         </div>
       )}
       <div className={full ? "shopGrid" : "shopRail"}>
+        {/* Keeps the page from jumping when the shops arrive. */}
+        {waiting && <div className="railGhost" aria-hidden="true" />}
         {(full ? groups : groups.slice(0, 6)).map(({ d, distance, rows }) => (
           <button key={d.shopId} onClick={() => visit(d)}>
-            {full && <img src={d.photo} alt="" />}
+            {full && <img loading="lazy" src={d.photo} alt="" />}
             <Emblem d={d} />
             <span>
               <strong>{d.shop}</strong>

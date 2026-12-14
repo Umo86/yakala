@@ -56,7 +56,7 @@ From the owner's to-do list of 13 December 2026 and the original brief. Tick an 
 - [x] Waste-saved badge to share
 - [x] Paid boosts (Stripe test mode)
 - [x] Admin-managed categories and plans
-- [ ] Install prompt, accessibility and speed pass
+- [x] Install prompt, accessibility and speed pass
 - [ ] AI help with titles and descriptions (needs a Claude API key)
 - [ ] Google and Apple sign-in (need credentials)
 

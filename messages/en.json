@@ -834,5 +834,18 @@
   "log_save_plan": "Saved plan",
   "log_save_boost": "Changed boost price",
   "log_boost": "Gave a free boost",
-  "submission_limit": "You can send 5 applications a day. Please try again tomorrow."
+  "submission_limit": "You can send 5 applications a day. Please try again tomorrow.",
+  "screenLost": "This screen could not be opened. Check your connection and refresh.",
+  "menu": "Main menu",
+  "skip": "Skip to content",
+  "found": "{n, plural, one {# result} other {# results}}",
+  "installTitle": "Keep Yakala on your phone",
+  "installText": "Open it from your home screen, with your collection codes one tap away.",
+  "installNow": "Install",
+  "installLink": "Install the app",
+  "notNow": "Not now",
+  "installStep1": "Tap Share in your browser. On newer iPhones, tap the three dots first.",
+  "installStep2": "Choose Add to Home Screen.",
+  "installStep3": "Tap Add.",
+  "installAgain": "You may need to sign in again the first time you open it."
 }

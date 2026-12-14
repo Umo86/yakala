@@ -4,7 +4,8 @@ import { Clock3, MapPin, Navigation, Store } from "lucide-react";
 import QRCode from "qrcode";
 import { db, problem } from "./account";
 import { london } from "../lib/market";
-import { Rate, Strikes } from "./perks";
+import { Rate, Strikes } from "./reviews";
+import { InstallCard } from "./install";
 
 export type Booking = {
   id: string;
@@ -195,6 +196,7 @@ export default function Reservations({
       {open.map((r) => (
         <Ticket key={r.id} row={r} now={now} cancel={() => cancel(r.id)} />
       ))}
+      {open.length > 0 && <InstallCard />}
       {!open.length && (
         <div className="empty">
           <p>{t("nothingReserved")}</p>

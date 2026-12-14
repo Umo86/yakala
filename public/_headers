@@ -1,0 +1,7 @@
+# These file names change whenever their contents do, so browsers can keep them.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/*.webp
+  Cache-Control: public, max-age=86400
+/*.png
+  Cache-Control: public, max-age=86400

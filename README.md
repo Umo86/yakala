@@ -68,6 +68,9 @@ These live in worker/perks.ts and app/perks.tsx; the rules are applied by trigge
 - First pick is the default reward for inviting a friend. After the friend's first collection, both can reserve scheduled deals up to 24 hours before they open, for the number of days set under Rules. Flash deals are left out. It only does something when shops use Scheduled deals.
 - Offers can repeat on chosen days and London times. With a limit per customer or in total, the customer signs in and taps "Use now" in the shop, which counts one use and shows a 15-minute timer for staff.
 - The booking page in a shop profile must be an https address. The food-saving badge counts only collected items that have a weight.
+- Owner, admin and other rarely opened screens load when needed (`app/lazy.tsx`). If an update removed their files, the page refreshes itself once. The deals and the main picture start loading before the app does (`lib/install.ts`).
+- The install card appears on phones after a reservation or on a return visit, and "Not now" hides it for two months. The account menu always offers it.
+- `tests/audit.ts` checks names, labels, contrast, tap size and headings on every screen. It does not replace trying the app with a screen reader.
 - A branch is an approved shop with its own deals, staff and page. It has no plan of its own: it is live while its main shop is. The number allowed comes from the plan.
 - Categories, plans and the boost price are edited in the admin panel. Whether a category is food is fixed when it is added. The Standard plan uses `STRIPE_PRICE`, so keep its amount the same in Stripe. Changing a plan's price creates a new Stripe price for new shops only.
 - A boost is a one-off Stripe payment that starts when the `checkout.session.completed` webhook arrives. It lifts the deal for customers within 3 miles in the default order, marked as sponsored. If the deal has already ended, the payment is refunded.

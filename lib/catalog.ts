@@ -1,3 +1,9 @@
+/** The middle of each area below, in the same order. */
+export const centres = [
+  { lat: 51.577, lng: -0.098 },
+  { lat: 51.597, lng: -0.109 },
+  { lat: 51.547, lng: -0.075 },
+];
 export const areas = ["Green Lanes, N4", "Wood Green, N22", "Dalston, E8"];
 const shops = [
   "Anadolu Bakery",

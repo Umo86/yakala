@@ -12,23 +12,11 @@ import {
   UserPlus,
 } from "lucide-react";
 import { db, problem } from "./account";
-import { PaperLinks } from "./legal";
+import { PaperLinks } from "./papers";
 import { pounds } from "./reservations";
 import { type Details } from "../lib/business";
 import { useOptions } from "./options";
 import { london, type Shop } from "../lib/market";
-
-const INVITED = "yakala-shop-invite";
-/** Remembers which shop sent this owner here, until they apply. */
-export function keepShopInvite() {
-  const url = new URL(location.href),
-    code = url.searchParams.get("shop");
-  if (code === null) return;
-  if (/^[A-Z0-9]{8}$/i.test(code)) localStorage.setItem(INVITED, code);
-  url.searchParams.delete("shop");
-  history.replaceState(null, "", url.pathname + url.search + url.hash);
-}
-export const shopInvite = () => localStorage.getItem(INVITED);
 
 export type Start = Partial<Details> & { claim?: string };
 type Profile = {

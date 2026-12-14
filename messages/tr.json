@@ -834,5 +834,18 @@
   "log_save_plan": "Plan kaydedildi",
   "log_save_boost": "Öne çıkarma ücreti değişti",
   "log_boost": "Ücretsiz öne çıkarma verildi",
-  "submission_limit": "Günde en fazla 5 başvuru gönderebilirsiniz. Lütfen yarın tekrar deneyin."
+  "submission_limit": "Günde en fazla 5 başvuru gönderebilirsiniz. Lütfen yarın tekrar deneyin.",
+  "screenLost": "Bu ekran açılamadı. Bağlantınızı kontrol edip sayfayı yenileyin.",
+  "menu": "Ana menü",
+  "skip": "İçeriğe geç",
+  "found": "{n} sonuç",
+  "installTitle": "Yakala telefonunuzda dursun",
+  "installText": "Ana ekranınızdan açın, teslim alma kodlarınıza tek dokunuşla ulaşın.",
+  "installNow": "Yükle",
+  "installLink": "Uygulamayı yükle",
+  "notNow": "Şimdi değil",
+  "installStep1": "Tarayıcınızda Paylaş'a dokunun. Yeni iPhone'larda önce üç noktaya dokunun.",
+  "installStep2": "Ana Ekrana Ekle'yi seçin.",
+  "installStep3": "Ekle'ye dokunun.",
+  "installAgain": "İlk açılışta yeniden giriş yapmanız gerekebilir."
 }

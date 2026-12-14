@@ -2,8 +2,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { renew, turnOff } from "../lib/push";
-import { claimReferral } from "./perks";
-import { PaperLinks } from "./legal";
+import { claimReferral } from "../lib/arrivals";
+import { PaperLinks } from "./papers";
+import { InstallLink } from "./install";
 
 export const db =
   process.env.NEXT_PUBLIC_WORKER === "1"
@@ -277,6 +278,7 @@ export function Account({
         </button>
       )}
       <BusinessLinks email={email} assigned={assigned} open={open} />
+      <InstallLink />
       {!db && <h3>{t("views")}</h3>}
       {!db &&
         ["owner", "staff", "admin"].map((r) => (
