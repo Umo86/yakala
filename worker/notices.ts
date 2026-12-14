@@ -3,6 +3,7 @@ import type { Config } from "./billing";
 import { check } from "./store";
 import { categories } from "../lib/business";
 import { fold, wording, type Notice } from "../lib/notices";
+import { inDeal } from "../lib/products";
 import en from "../messages/en.json";
 import tr from "../messages/tr.json";
 const MINUTE = 60000,
@@ -242,7 +243,10 @@ export async function notices(
   }
 }
 
-/** Tells followers and people with a matching saved search about a new deal. */
+/**
+ * Tells people about a new deal: those near a flash deal, followers, and those
+ * waiting for the product or with a matching saved search. One message each.
+ */
 export async function announce(
   env: Config,
   deal: string,
@@ -256,6 +260,35 @@ export async function announce(
     shop,
   ).first<{ name: string }>();
   const data = JSON.stringify({ title: d.title, shop: about!.name, deal });
+  const north = 69,
+    east = 69 * Math.cos((d.lat * Math.PI) / 180);
+  if (d.flash)
+    await bind(
+      env,
+      `INSERT INTO notices(profile,kind,ref,data,created)
+       SELECT p.id,'flash',?,?,? FROM profiles p
+       WHERE p.near_lat IS NOT NULL AND p.suspended=0
+        AND ((p.near_lat-?)*?)*((p.near_lat-?)*?)+((p.near_lng-?)*?)*((p.near_lng-?)*?)<=1
+        AND (SELECT count(*) FROM notices WHERE profile=p.id AND kind='flash' AND created>?)<3
+       ON CONFLICT DO NOTHING`,
+      "deal:" + deal,
+      JSON.stringify({
+        title: d.title,
+        shop: about!.name,
+        deal,
+        time: Date.parse(d.ends),
+      }),
+      now,
+      d.lat,
+      north,
+      d.lat,
+      north,
+      d.lng,
+      east,
+      d.lng,
+      east,
+      now - DAY,
+    ).run();
   // At most one message to followers every three hours, and only if the owner opted in.
   const turn = await bind(
     env,
@@ -273,8 +306,21 @@ export async function announce(
       now,
       shop,
     ).run();
-  const north = 69,
-    east = 69 * Math.cos((d.lat * Math.PI) / 180);
+  const kinds = inDeal(d);
+  if (kinds.length)
+    await bind(
+      env,
+      `INSERT INTO notices(profile,kind,ref,data,created)
+       SELECT DISTINCT w.profile,'wish',?,?,? FROM wishes w JOIN profiles p ON p.id=w.profile
+       WHERE w.product IN (SELECT value FROM json_each(?)) AND p.want_searches=1 AND p.suspended=0
+        AND (SELECT count(*) FROM notices WHERE profile=w.profile AND kind IN ('match','wish') AND created>?)<5
+       ON CONFLICT DO NOTHING`,
+      "deal:" + deal,
+      data,
+      now,
+      JSON.stringify(kinds),
+      now - DAY,
+    ).run();
   await bind(
     env,
     `INSERT INTO notices(profile,kind,ref,data,created)
@@ -284,7 +330,7 @@ export async function announce(
       AND (s.max IS NULL OR s.max>=?)
       AND NOT EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value NOT IN (SELECT value FROM json_each(?)))
       AND (s.radius IS NULL OR ((s.lat-?)*?)*((s.lat-?)*?)+((s.lng-?)*?)*((s.lng-?)*?)<=s.radius*s.radius)
-      AND (SELECT count(*) FROM notices WHERE profile=s.profile AND kind='match' AND created>?)<5
+      AND (SELECT count(*) FROM notices WHERE profile=s.profile AND kind IN ('match','wish') AND created>?)<5
      ON CONFLICT DO NOTHING`,
     "deal:" + deal,
     data,

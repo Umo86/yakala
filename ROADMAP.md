@@ -28,16 +28,16 @@ From the owner's to-do list of 13 December 2026 and the original brief. Tick an 
 - [ ] The shop sees each reservation straight away (the counter refreshes every 15 seconds; add a phone alert)
 - [x] QR check-in at pickup
 - [ ] "Invite a friend" where both get first pick of tomorrow's deals (invitations exist, with a different reward)
-- [ ] Share a deal to WhatsApp and Instagram
+- [x] Share a deal to WhatsApp and Instagram (Instagram gets a story-sized picture; it has no link sharing)
 - [ ] Filter deals by area (an area picker and distance filter exist)
 
 ## Bringing people back daily
 
-- [ ] Product wish alerts (saved searches already alert on words; add one-tap product follows)
-- [ ] "Most wanted" panel for shops
-- [ ] Flash deals with a short window and a countdown
-- [ ] Alert customers within about a mile when a flash deal goes live
-- [ ] Quantity left on flash deals (already shown on ordinary deals)
+- [x] Product wish alerts: follow a product with one tap
+- [x] "Most wanted" panel for shops
+- [x] Flash deals with a short window and a countdown
+- [x] Alert customers within about a mile when a flash deal goes live
+- [x] Quantity left on flash deals
 
 ## Pages and policies
 

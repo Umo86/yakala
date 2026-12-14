@@ -6,7 +6,8 @@ import { admin } from "./admin";
 import { safety } from "./safety";
 import { tools } from "./tools";
 import { perks } from "./perks";
-import { priceAt } from "../lib/features";
+import { daily } from "./daily";
+import { FLASH, priceAt } from "../lib/features";
 export function check(
   ok: unknown,
   status = 400,
@@ -110,6 +111,7 @@ function listing(d: any) {
     bag = false,
     drop = null,
     grams = null,
+    flash = false,
   } = d;
   check(grams === null || integer(grams, 50000));
   check(
@@ -133,6 +135,13 @@ function listing(d: any) {
     text(starts, 30) &&
       text(ends, 30) &&
       Date.parse(ends) > Math.max(Date.now(), Date.parse(starts)),
+  );
+  check(
+    flash === false ||
+      (flash === true &&
+        stock !== null &&
+        drop === null &&
+        Date.parse(ends) - Date.parse(starts) <= FLASH),
   );
   check(
     Array.isArray(tags) &&
@@ -177,6 +186,7 @@ function listing(d: any) {
     bag,
     drop: drop && { floor: drop.floor, hours: drop.hours },
     grams,
+    flash,
   });
 }
 /** Food is only posted or changed by somebody who confirms its date. */
@@ -207,6 +217,14 @@ export async function insertDeal(
     now - 3600000,
   ).first<{ n: number }>();
   check(recent!.n < 40, 429, "slow_down");
+  if (details.flash) {
+    const today = await q(
+      "SELECT count(*) AS n FROM deals WHERE business=? AND created>? AND json_extract(details,'$.flash')",
+      shop,
+      now - 86400000,
+    ).first<{ n: number }>();
+    check(today!.n < 3, 409, "flash_limit");
+  }
   const r = await q(
     "INSERT INTO deals(id,business,details,ends,stock,created,opens,announced,confirmed,confirmed_by) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (" +
       ACCESS +
@@ -302,6 +320,10 @@ export async function execute(
         uid,
         email: user.email,
         lang: user.lang,
+        near: user.near_name,
+        wishes: (
+          await q("SELECT product FROM wishes WHERE profile=?", uid).all<any>()
+        ).results.map((x) => x.product),
         follows: (
           await q(
             "SELECT business FROM follows WHERE profile=?",
@@ -496,7 +518,7 @@ export async function execute(
         check(had || on.includes(name), 403, "feature_off");
       if (target) {
         const old = await q(
-          "SELECT json_extract(details,'$.photo') AS photo,json_extract(details,'$.bag') AS bag,json_extract(details,'$.drop.floor') AS floor,stock,opens FROM deals WHERE id=? AND business=?",
+          "SELECT json_extract(details,'$.photo') AS photo,json_extract(details,'$.bag') AS bag,json_extract(details,'$.drop.floor') AS floor,json_extract(details,'$.flash') AS flash,ends,stock,opens FROM deals WHERE id=? AND business=?",
           target,
           shop,
         ).first<any>();
@@ -504,11 +526,14 @@ export async function execute(
         if (details.bag) may("bags", old.bag);
         if (details.drop) may("drops", old.floor);
         const waiting = old.opens > now;
+        // Customers were shown a countdown, so a live flash deal never gets longer.
+        check(!old.flash || waiting || ends <= old.ends, 409, "flash_end");
         // Apply the change staff made, so reservations since the form opened still count.
         const change = details.stock === null ? 0 : details.stock - body.seen;
         check(Number.isInteger(change));
         const data = listing({
           ...details,
+          flash: !!old.flash,
           photo: await keep(env, details.photo, 400000, old.photo),
         });
         const r = await q(
@@ -530,6 +555,7 @@ export async function execute(
       check(details.photo, 400, "bad_photo");
       if (details.bag) may("bags", false);
       if (details.drop) may("drops", false);
+      if (details.flash) may("flash", false);
       if (opens) may("schedule", false);
       await insertDeal(
         env,
@@ -552,7 +578,7 @@ export async function execute(
       return true;
     }
     default: {
-      for (const part of [tools, perks, safety]) {
+      for (const part of [tools, perks, safety, daily]) {
         const done = await part(env, user, action, body);
         if (done !== undefined) return done;
       }

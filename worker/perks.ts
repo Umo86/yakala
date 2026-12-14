@@ -266,7 +266,7 @@ async function everything(env: Config, uid: string, email: string) {
   );
   const [account] = await list(
     ["created", "reservations_paused_until", "extra_reservation_until"],
-    "SELECT email,lang AS language,created,banned_until AS reservations_paused_until,want_reminders,want_shops,want_searches,ref_code AS referral_code,invited_by IS NOT NULL AS joined_from_a_friend,extra_until AS extra_reservation_until,pardons AS forgiven_pickups_left FROM profiles WHERE id=?",
+    "SELECT email,lang AS language,created,banned_until AS reservations_paused_until,want_reminders,want_shops,want_searches,near_name AS flash_alerts_near,near_lat AS flash_alerts_lat,near_lng AS flash_alerts_lng,ref_code AS referral_code,invited_by IS NOT NULL AS joined_from_a_friend,extra_until AS extra_reservation_until,pardons AS forgiven_pickups_left FROM profiles WHERE id=?",
   );
   return {
     exported: new Date().toISOString(),
@@ -302,6 +302,10 @@ async function everything(env: Config, uid: string, email: string) {
     waiting_for: await list(
       [],
       "SELECT json_extract(d.details,'$.title') AS title FROM waits w JOIN deals d ON d.id=w.deal WHERE w.profile=?",
+    ),
+    product_alerts: await list(
+      [],
+      "SELECT product FROM wishes WHERE profile=?",
     ),
     saved_searches: await list(
       ["created"],
@@ -394,6 +398,7 @@ async function erase(env: Config, user: any, now: number) {
       "follows",
       "waits",
       "searches",
+      "wishes",
       "devices",
       "notices",
       "sessions",
@@ -402,7 +407,7 @@ async function erase(env: Config, user: any, now: number) {
     q("DELETE FROM login_codes WHERE email=?", user.email),
     q("UPDATE profiles SET invited_by=NULL WHERE invited_by=?", uid),
     q(
-      "UPDATE profiles SET email='deleted-'||id,suspended=1,created=0,ref_code=NULL,invited_by=NULL,extra_until=0,pardons=0,banned_until=0 WHERE id=?",
+      "UPDATE profiles SET email='deleted-'||id,suspended=1,created=0,ref_code=NULL,invited_by=NULL,extra_until=0,pardons=0,banned_until=0,near_lat=NULL,near_lng=NULL,near_name=NULL WHERE id=?",
       uid,
     ),
   ]);

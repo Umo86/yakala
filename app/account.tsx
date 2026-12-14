@@ -60,6 +60,8 @@ const problems = [
   "confirm_date",
   "not_registered",
   "already_reported",
+  "flash_limit",
+  "flash_end",
 ];
 /** The translation key that explains an error from the server. */
 export const problem = (e: any): string =>
@@ -71,6 +73,8 @@ const nobody = {
   unread: 0,
   assigned: [] as string[],
   follows: [] as string[],
+  wishes: [] as string[],
+  near: null as string | null,
   invites: [] as { id: string; shop: string }[],
 };
 export function useAccount() {

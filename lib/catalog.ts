@@ -61,6 +61,7 @@ export type Deal = Omit<(typeof catalog)[number], "id"> & {
   best_before?: string;
   offer?: boolean;
   bag?: boolean;
+  flash?: boolean;
   drop?: { floor: number; hours: number } | null;
   base?: number;
   opens?: number;

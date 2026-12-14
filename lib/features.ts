@@ -1,5 +1,14 @@
 /** Extras a shop can switch on. Everything is off until the owner chooses it. */
-export const features = ["templates", "schedule", "bags", "drops", "stamps"];
+export const features = [
+  "templates",
+  "schedule",
+  "bags",
+  "drops",
+  "flash",
+  "stamps",
+];
+/** A flash deal lasts three hours at most. */
+export const FLASH = 3 * 3600000;
 const HOUR = 3600000,
   STEPS = 4;
 export type Drop = { floor: number; hours: number };

@@ -9,6 +9,7 @@ import Counter from "./counter";
 import { Features, Sales, Staff, Templates } from "./tools";
 import { useMoment } from "./reservations";
 import { ReviewDesk } from "./perks";
+import { MostWanted } from "./daily";
 import {
   shops,
   Shop,
@@ -170,6 +171,7 @@ export default function Post({
                   }}
                 />
               )}
+              {db && <MostWanted key={"wanted-" + shop.id} shop={shop} />}
               {db && <ReviewDesk key={"reviews-" + shop.id} shop={shop} />}
               {db && shop.role === "owner" && (
                 <>
@@ -338,6 +340,7 @@ function Editor({
   const t = useTranslations(),
     [bag, setBag] = useState(!!d?.bag),
     [drop, setDrop] = useState(!!d?.drop),
+    [flash, setFlash] = useState(!!d?.flash && can("flash", current?.flash)),
     [later, setLater] = useState(waiting),
     [photo, P] = useState(d?.photo || (!db ? "/0.webp" : "")),
     [busy, B] = useState(false),
@@ -352,8 +355,16 @@ function Editor({
     B(true);
     F("");
     try {
-      const starts = instant(v("starts")),
-        ends = instant(v("ends")),
+      // A new flash deal starts when it is posted and runs for the chosen time.
+      const quick = !offer && flash && !current,
+        starts = !quick
+          ? instant(v("starts"))
+          : later
+            ? instant(v("opens"))
+            : new Date().toISOString(),
+        ends = quick
+          ? new Date(Date.parse(starts) + +v("length") * 60000).toISOString()
+          : instant(v("ends")),
         price = Math.round(+v("price") * 100),
         original = Math.round(+v("original") * 100);
       if (
@@ -362,7 +373,7 @@ function Editor({
         ends <= starts ||
         Date.parse(ends) <= Date.now() ||
         v("title").length < 2 ||
-        (v("use_by") && v("ends") > v("use_by") + "T23:59") ||
+        (v("use_by") && london(new Date(ends)) > v("use_by") + "T23:59") ||
         (food && !v("allergens"))
       )
         throw Error("invalidDeal");
@@ -395,8 +406,9 @@ function Editor({
         photo,
         ...coords,
         bag: !offer && bag,
+        flash: !offer && flash,
         drop:
-          !offer && drop
+          !offer && drop && !flash
             ? { floor: Math.round(+v("floor") * 100), hours: +v("hours") }
             : null,
         grams:
@@ -573,7 +585,33 @@ function Editor({
             {bag && <p>{t("bagHint")}</p>}
           </div>
         )}
-        {!offer && can("drops", current?.drop) && (
+        {!offer && (current ? current.flash : can("flash")) && (
+          <div className="extra">
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={flash}
+                disabled={!!current}
+                onChange={(e) => setFlash(e.target.checked)}
+              />
+              {t("flash")}
+            </label>
+            {flash && !current && (
+              <label>
+                {t("flashLength")}
+                <select name="length" defaultValue="60">
+                  {[30, 60, 120, 180].map((n) => (
+                    <option key={n} value={n}>
+                      {t("flashFor", { n })}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {flash && <p>{t(current ? "flash_end" : "flashHint")}</p>}
+          </div>
+        )}
+        {!offer && !flash && can("drops", current?.drop) && (
           <div className="extra">
             <label className="switch">
               <input
@@ -640,27 +678,31 @@ function Editor({
             )}
           </div>
         )}
-        <p>{t("dateNote")}</p>
-        <div className="pair">
-          <label>
-            {t("from")}
-            <input
-              name="starts"
-              type="datetime-local"
-              required
-              defaultValue={d ? london(new Date(d.starts!)) : start}
-            />
-          </label>
-          <label>
-            {t("until")}
-            <input
-              name="ends"
-              type="datetime-local"
-              required
-              defaultValue={d ? london(new Date(d.ends!)) : end}
-            />
-          </label>
-        </div>
+        {(offer || !flash || !!current) && (
+          <>
+            <p>{t("dateNote")}</p>
+            <div className="pair">
+              <label>
+                {t("from")}
+                <input
+                  name="starts"
+                  type="datetime-local"
+                  required
+                  defaultValue={d ? london(new Date(d.starts!)) : start}
+                />
+              </label>
+              <label>
+                {t("until")}
+                <input
+                  name="ends"
+                  type="datetime-local"
+                  required
+                  defaultValue={d ? london(new Date(d.ends!)) : end}
+                />
+              </label>
+            </div>
+          </>
+        )}
         <label>
           {t("description")}
           <textarea

@@ -113,6 +113,7 @@ export async function tools(
       check(!dated, 409, "needs_date");
       check(!details.bag || on.includes("bags"), 403, "feature_off");
       if (!on.includes("drops")) details.drop = null;
+      if (!on.includes("flash")) details.flash = false;
       await insertDeal(
         env,
         uid,

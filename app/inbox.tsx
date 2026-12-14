@@ -4,6 +4,7 @@ import { ArrowLeft, Bell, BellRing, ChevronRight, X } from "lucide-react";
 import { db, problem } from "./account";
 import { useMoment } from "./reservations";
 import { wording, type Notice } from "../lib/notices";
+import { FlashNear, Wishes, type Place } from "./daily";
 import { alertState, turnOff, turnOn, type AlertState } from "../lib/push";
 
 type Settings = {
@@ -25,7 +26,13 @@ export default function Inbox({
   back,
   open,
   changed,
+  near,
+  place,
+  wishes,
 }: {
+  near: string | null;
+  place: Place;
+  wishes: string[];
   back: () => void;
   open: (n: Notice) => void;
   changed: () => void;
@@ -129,7 +136,17 @@ export default function Inbox({
                 </label>
               ),
             )}
+            <FlashNear
+              near={near}
+              place={place}
+              save={(body) => save("flash_near", body)}
+            />
             <p>{t("alwaysTold")}</p>
+            <h3>{t("productAlerts")}</h3>
+            <Wishes
+              chosen={wishes}
+              toggle={(product, on) => save("wish", { product, on })}
+            />
             <h3>{t("followed")}</h3>
             {!settings.follows.length && <p>{t("noFollows")}</p>}
             {settings.follows.map((f) => (

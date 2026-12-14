@@ -94,7 +94,7 @@ const en: Record<PaperName, Paper> = {
       ],
       [
         "2. Customers",
-        "We keep your email address and language, your reservations, missed pickups, reviews, stamps, rewards, followed shops, saved searches and problem reports, and whether a friend invited you.",
+        "We keep your email address and language, your reservations, missed pickups, reviews, stamps, rewards, followed shops, product alerts, saved searches and problem reports, and whether a friend invited you.",
         "We don't ask customers for a name or phone number.",
       ],
       [
@@ -104,7 +104,7 @@ const en: Record<PaperName, Paper> = {
       ],
       [
         "4. Location",
-        "If you share your location or type a postcode, your phone uses it to sort nearby deals. We don't save it, unless you save a search. Then we keep that search's centre point until you delete the search.",
+        "If you share your location or type a postcode, your phone uses it to sort nearby deals. We save it only if you save a search or turn on alerts for flash deals nearby. Then we keep that place, to about 100 metres, until you delete the search or turn the alerts off.",
       ],
       [
         "5. Why we use it",
@@ -224,7 +224,7 @@ const tr: Record<PaperName, Paper> = {
       ],
       [
         "2. Müşteriler",
-        "E-posta adresinizi ve dilinizi, rezervasyonlarınızı, almadığınız siparişleri, yorumlarınızı, damgalarınızı, ödüllerinizi, takip ettiğiniz işletmeleri, kayıtlı aramalarınızı, sorun bildirimlerinizi ve bir arkadaşınızın sizi davet edip etmediğini saklarız.",
+        "E-posta adresinizi ve dilinizi, rezervasyonlarınızı, almadığınız siparişleri, yorumlarınızı, damgalarınızı, ödüllerinizi, takip ettiğiniz işletmeleri, ürün bildirimlerinizi, kayıtlı aramalarınızı, sorun bildirimlerinizi ve bir arkadaşınızın sizi davet edip etmediğini saklarız.",
         "Müşterilerden ad veya telefon numarası istemeyiz.",
       ],
       [
@@ -234,7 +234,7 @@ const tr: Record<PaperName, Paper> = {
       ],
       [
         "4. Konum",
-        "Konumunuzu paylaşır veya posta kodu yazarsanız, telefonunuz bunu yakındaki fırsatları sıralamak için kullanır. Arama kaydetmediğiniz sürece konumunuzu saklamayız. Kaydederseniz, aramanın merkez noktasını siz silene kadar tutarız.",
+        "Konumunuzu paylaşır veya posta kodu yazarsanız, telefonunuz bunu yakındaki fırsatları sıralamak için kullanır. Konumunuzu yalnızca bir arama kaydederseniz veya yakındaki flaş fırsatlar için bildirim açarsanız saklarız. Bu yeri yaklaşık 100 metre hassasiyetle, aramayı silene veya bildirimi kapatana kadar tutarız.",
       ],
       [
         "5. Neden kullanıyoruz?",

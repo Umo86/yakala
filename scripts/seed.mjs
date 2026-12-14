@@ -161,4 +161,8 @@ out.push(
     `INSERT INTO reviews(reservation,business,customer,stars,words,reply,created) VALUES('${id}','seed-shop-${shop}','seed-customer',${stars},${text(said)},${text(reply)},${day}) ON CONFLICT DO NOTHING;`,
   );
 });
+for (const product of ["simit", "baklava", "borek"])
+  out.push(
+    `INSERT INTO wishes SELECT id,'${product}' FROM profiles WHERE id='seed-customer' ON CONFLICT DO NOTHING;`,
+  );
 console.log(out.join("\n"));

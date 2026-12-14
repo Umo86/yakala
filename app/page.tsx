@@ -48,6 +48,8 @@ import { keepReferral, Perks, Privacy, ShopReviews } from "./perks";
 import { Bell } from "lucide-react";
 import Legal, { PaperLinks, papers } from "./legal";
 import { ReportProblem } from "./safety";
+import { Countdown, Share, Wishes } from "./daily";
+import { inDeal } from "../lib/products";
 import { foods } from "../lib/business";
 export default function Page() {
   const [lang, L] = useState("en");
@@ -189,8 +191,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     market()
       .then((rows) => {
         itemsSet(rows);
-        const wanted = rows.find((d) => d.id === id);
+        const wanted = rows.find((d) => String(d.id) === id);
         if (wanted) show(wanted);
+        else setTold("dealGone");
       })
       .catch(() => fail(true));
   }, [route]);
@@ -213,7 +216,21 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     const { error } = await db!.rpc(action, body);
     setTold(error ? problem(error) : action + "_ok");
     if (action === "wait") refresh();
+    if (action === "flash_near") account.reload();
   }
+  async function wish(product: string, on: boolean) {
+    if (!account.uid) {
+      setResume(modal === "deal");
+      return M("account");
+    }
+    await db!.rpc("wish", { product, on });
+    account.reload();
+  }
+  // Where "nearby" is measured from: a chosen postcode or location, or an area.
+  const place = {
+    ...(position || centres[area]),
+    name: position ? label : areas[area],
+  };
   const soldOut = (d: Deal) => !!db && !d.offer && !d.stock;
   const miles = (d: Deal) =>
     position
@@ -276,7 +293,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           )
           .sort((a, b) =>
             sort === "sort"
-              ? miles(a) - miles(b)
+              ? +!!b.flash - +!!a.flash || miles(a) - miles(b)
               : sort === "end"
                 ? closing(a) - closing(b)
                 : a.price - b.price,
@@ -295,8 +312,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           {miles(d)} mi
         </div>
         <h2>{d.title || t(d.key)}</h2>
-        {(d.bag || d.drop) && (
+        {(d.bag || d.drop || d.flash) && (
           <div className="row extras">
+            {d.flash && <Countdown end={d.end} />}
             {d.bag && <small>{t("bag")}</small>}
             {d.drop && <small>{t("dropping")}</small>}
           </div>
@@ -448,6 +466,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               key={account.uid}
               back={() => go("discover")}
               changed={account.reload}
+              near={account.near}
+              wishes={account.wishes}
+              place={place}
               open={(n) => {
                 if (n.data.deal) location.hash = "deal/" + n.data.deal;
                 else if (/^(shop_approved|removed|review)$/.test(n.kind))
@@ -536,7 +557,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 {!visibleGroups.length && <p>{t("none")}</p>}
               </>
             )}
-            {home && told === "accountGone" && (
+            {home && (told === "accountGone" || told === "dealGone") && (
               <p role="status" className="invitation">
                 {t(told)}
               </p>
@@ -610,6 +631,25 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 flip={() => setMap(!map)}
               />
             )}
+            {db &&
+              home &&
+              (account.near === null || told === "flash_near_ok") &&
+              active.some((d) => d.flash && !soldOut(d)) && (
+                <div className="row saveSearch">
+                  {told === "flash_near_ok" ? (
+                    <p role="status">{t(told)}</p>
+                  ) : (
+                    <button
+                      onClick={() =>
+                        tellMe("flash_near", { on: true, ...place })
+                      }
+                    >
+                      <Bell />
+                      {t("flashTell", { place: place.name || t("here") })}
+                    </button>
+                  )}
+                </div>
+              )}
             {db && home && (query.trim() || filter.category) && (
               <div className="row saveSearch">
                 <button
@@ -627,9 +667,10 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   <Bell />
                   {t("saveSearch")}
                 </button>
-                {told && told !== "accountGone" && (
-                  <p role="status">{t(told)}</p>
-                )}
+                {told &&
+                  !/^(accountGone|dealGone|flash_near_ok)$/.test(told) && (
+                    <p role="status">{t(told)}</p>
+                  )}
               </div>
             )}
             {failed && (
@@ -722,6 +763,13 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   {t(view === "book" || shopRoute ? "discover" : "reset")}
                 </button>
               </div>
+            )}
+            {db && view === "saved" && !shopRoute && !all && (
+              <section className="wishBox">
+                <h2>{t("productAlerts")}</h2>
+                <p>{t("productHint")}</p>
+                <Wishes chosen={account.wishes} toggle={wish} />
+              </section>
             )}
             {db && shopRoute && group && (
               <ReportProblem
@@ -925,6 +973,21 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               >
                 {t(favorites.includes(detail.id) ? "remove" : "save")}
               </button>
+              {db && inDeal(detail).length > 0 && (
+                <div className="share">
+                  <strong>{t("tellAbout")}</strong>
+                  <Wishes
+                    list={inDeal(detail)}
+                    chosen={account.wishes}
+                    toggle={wish}
+                  />
+                </div>
+              )}
+              <Share
+                key={"share-" + detail.id}
+                d={detail}
+                title={detail.title || t(detail.key)}
+              />
               <ReportProblem
                 key={"report-" + detail.id + account.uid}
                 shop={detail.shopId!}

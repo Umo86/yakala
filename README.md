@@ -57,6 +57,13 @@ These live in worker/perks.ts and app/perks.tsx; the rules are applied by trigge
 - Strike disputes: one for each active strike. Admins either remove the strike or keep it with a reason the customer sees.
 - Your data: customers can download a JSON copy or delete their account. Deleting keeps past reservations in the shops' figures, joined only to a random ID, and keeps admin log entries, which can contain an email address. If reservations are paused, a keyed hash of the email is kept until the pause ends. An owner's shop closes too; an active Stripe subscription must be cancelled first.
 
+## Flash deals, product alerts and sharing
+
+- Flash deals are an optional feature for shops: three hours at most, three a day, and never extended once live. Customers who turned on flash alerts within a mile are told, up to three times a day. The place they chose is saved to about 100 metres.
+- Customers follow products from the fixed list in lib/products.ts, which also holds the patterns that spot a product in a deal's title. To add a product, add a pattern there and a p_<name> text in both message files.
+- "Most wanted" shows shops how many customers want each product, never who they are or what they typed.
+- Every deal has a link (#deal/<id>), a WhatsApp button and a story-sized picture for Instagram, drawn on the phone by lib/share.ts.
+
 ## Food safety
 
 - Food cannot be posted past its use-by date. Somebody must confirm the date each time a food deal is posted or changed, including from a template; deals.confirmed and deals.confirmed_by record when and who.
