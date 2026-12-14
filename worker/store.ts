@@ -288,6 +288,8 @@ export async function insertDeal(
 }
 const ACCESS =
   "SELECT 1 FROM memberships m JOIN active_shops b ON b.id=m.business WHERE m.profile=? AND m.business=?";
+export const member = (db: D1Database, uid: string, shop: string) =>
+  db.prepare(ACCESS).bind(uid, shop).first();
 const USED = "(SELECT count(*) FROM offer_uses WHERE deal=d.id) AS used";
 /** Deals anyone can see, or with `early` the ones opening within a day. */
 export async function market(db: D1Database, early = false) {

@@ -847,5 +847,13 @@
   "installStep1": "Tap Share in your browser. On newer iPhones, tap the three dots first.",
   "installStep2": "Choose Add to Home Screen.",
   "installStep3": "Tap Add.",
-  "installAgain": "You may need to sign in again the first time you open it."
+  "installAgain": "You may need to sign in again the first time you open it.",
+  "draftButton": "Suggest a title and details",
+  "draftHint": "Add a photo or type a few words first. Your photo and words go to Anthropic, the company behind this helper.",
+  "draftCheck": "Check the title and details before you publish. Add the allergens yourself.",
+  "draftUndo": "Undo",
+  "draftUnsure": "We couldn't tell what the product is. Type its name and try again.",
+  "draft_start": "Add a photo or type a few words first.",
+  "draft_limit": "You have used today's suggestions. Please write this one yourself.",
+  "draft_failed": "We couldn't write a suggestion. Please try again or write it yourself."
 }

@@ -2549,3 +2549,7 @@ main:focus,
 html {
   scroll-padding-bottom: 96px;
 }
+.signIn .via {
+  justify-content: center;
+  margin-bottom: 4px;
+}

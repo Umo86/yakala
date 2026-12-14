@@ -2,6 +2,13 @@
 APP_SECRET=""
 GOOGLE_CLIENT_ID=""
 GOOGLE_CLIENT_SECRET=""
+# Apple sign-in. The private key is the text of the .p8 file, on one line with \n between its lines.
+APPLE_CLIENT_ID=""
+APPLE_TEAM_ID=""
+APPLE_KEY_ID=""
+APPLE_PRIVATE_KEY=""
+# Suggests titles and descriptions for deals.
+ANTHROPIC_API_KEY=""
 STRIPE_SECRET_KEY=""
 STRIPE_WEBHOOK_SECRET=""
 # Signs phone alerts. Run: node scripts/push-key.mjs

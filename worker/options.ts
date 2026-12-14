@@ -1,6 +1,8 @@
 import type { Config } from "./billing";
-/** What the admin can change without new code: categories, plans and the boost price. */
-export async function options(db: D1Database) {
+import { providers } from "./auth";
+/** What can change without new code: categories, plans, the boost price and the features that have their keys. */
+export async function options(env: Config) {
+  const db = env.DB;
   const all = async (sql: string) =>
     (await db.prepare(sql).bind().all<any>()).results;
   return {
@@ -14,6 +16,8 @@ export async function options(db: D1Database) {
       .prepare("SELECT boost_pence AS pence,boost_hours AS hours FROM settings")
       .bind()
       .first<{ pence: number; hours: number }>(),
+    signin: providers(env),
+    writer: !!env.ANTHROPIC_API_KEY,
   };
 }
 /** Every category, and whether the food rules apply to it. */

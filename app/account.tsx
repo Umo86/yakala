@@ -5,6 +5,7 @@ import { renew, turnOff } from "../lib/push";
 import { claimReferral } from "../lib/arrivals";
 import { PaperLinks } from "./papers";
 import { InstallLink } from "./install";
+import { useOptions } from "./options";
 
 export const db =
   process.env.NEXT_PUBLIC_WORKER === "1"
@@ -74,6 +75,9 @@ const problems = [
   "plan_gone",
   "boost_on",
   "boost_late",
+  "draft_start",
+  "draft_limit",
+  "draft_failed",
 ];
 /** The translation key that explains an error from the server. */
 export const problem = (e: any): string =>
@@ -129,6 +133,7 @@ export function useAccount() {
 function SignIn({ done, failed }: { done: () => void; failed: boolean }) {
   const t = useTranslations(),
     lang = useLocale(),
+    { signin } = useOptions(),
     [email, setEmail] = useState(""),
     [code, setCode] = useState(""),
     [sent, setSent] = useState(false),
@@ -159,11 +164,12 @@ function SignIn({ done, failed }: { done: () => void; failed: boolean }) {
           email,
         })}
       </p>
-      {process.env.NEXT_PUBLIC_GOOGLE === "1" && !sent && (
-        <a className="wide row" href="/api/auth/google">
-          {t("via", { provider: "Google" })}
-        </a>
-      )}
+      {!sent &&
+        signin.map((way) => (
+          <a className="wide row via" key={way} href={"/api/auth/" + way}>
+            {t("via", { provider: way === "apple" ? "Apple" : "Google" })}
+          </a>
+        ))}
       {sent ? (
         <label>
           {t("sixDigits")}

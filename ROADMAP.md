@@ -57,8 +57,8 @@ From the owner's to-do list of 13 December 2026 and the original brief. Tick an 
 - [x] Paid boosts (Stripe test mode)
 - [x] Admin-managed categories and plans
 - [x] Install prompt, accessibility and speed pass
-- [ ] AI help with titles and descriptions (needs a Claude API key)
-- [ ] Google and Apple sign-in (need credentials)
+- [x] AI help with titles and descriptions (built and hidden; switch on with a Claude API key, then test with real answers)
+- [x] Google and Apple sign-in (built and hidden; switch on with credentials, then test with real accounts)
 
 ## Only the owner can do
 

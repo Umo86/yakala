@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
-import { ArrowLeft, Plus } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { ArrowLeft, Plus, Sparkles } from "lucide-react";
 import { useOptions } from "./options";
 import { PlanPicker } from "./plans";
 import { Boost, Branches } from "./branches";
@@ -396,6 +396,66 @@ export default function Post({
     </div>
   );
 }
+/** Suggests a title and description. The owner can change or undo them before publishing. */
+function Writer({ shop, photo }: { shop: string; photo: string }) {
+  const t = useTranslations(),
+    lang = useLocale(),
+    [busy, setBusy] = useState(false),
+    [note, setNote] = useState(""),
+    [before, setBefore] = useState<string[]>();
+  const fields = (button: HTMLButtonElement) =>
+    ["title", "description"].map(
+      (k) => button.form!.elements.namedItem(k) as HTMLInputElement,
+    );
+  return (
+    <div className="extra">
+      <div className="row">
+        <button
+          type="button"
+          className="period"
+          disabled={busy}
+          onClick={async (e) => {
+            const [title, description] = fields(e.currentTarget);
+            setBusy(true);
+            setNote("");
+            const { data, error } = await db!.rpc("draft", {
+              shop,
+              lang,
+              title: title.value,
+              description: description.value,
+              // A photo that is already on the server is not sent again.
+              photo: photo.startsWith("data:") ? photo : "",
+            });
+            setBusy(false);
+            if (error || data.unsure)
+              return setNote(error ? problem(error) : "draftUnsure");
+            setBefore([title.value, description.value]);
+            title.value = data.title;
+            if (data.description) description.value = data.description;
+            description.closest("details")!.open = true;
+            setNote("draftCheck");
+          }}
+        >
+          <Sparkles />
+          {t(busy ? "busy" : "draftButton")}
+        </button>
+        {before && !busy && (
+          <button
+            type="button"
+            onClick={(e) => {
+              fields(e.currentTarget).forEach((f, i) => (f.value = before[i]));
+              setBefore(undefined);
+              setNote("");
+            }}
+          >
+            {t("draftUndo")}
+          </button>
+        )}
+      </div>
+      <p role="status">{t(note || "draftHint")}</p>
+    </div>
+  );
+}
 function Editor({
   shop,
   current,
@@ -415,7 +475,7 @@ function Editor({
     !!had || !!shop.features?.includes(name);
   const waiting = !!current && current.opens! > Date.now();
   const t = useTranslations(),
-    { pick, category } = useOptions(),
+    { pick, category, writer } = useOptions(),
     [bag, setBag] = useState(!!d?.bag && can("bags", current?.bag)),
     [drop, setDrop] = useState(!!d?.drop && can("drops", current?.drop)),
     [flash, setFlash] = useState(!!d?.flash && can("flash", current?.flash)),
@@ -595,6 +655,7 @@ function Editor({
         {photo && (
           <img className="productPreview" src={photo} alt={t("image")} />
         )}
+        {writer && <Writer shop={shop.id} photo={photo} />}
         <label>
           {t("title")}
           <input

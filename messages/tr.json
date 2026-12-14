@@ -847,5 +847,13 @@
   "installStep1": "Tarayıcınızda Paylaş'a dokunun. Yeni iPhone'larda önce üç noktaya dokunun.",
   "installStep2": "Ana Ekrana Ekle'yi seçin.",
   "installStep3": "Ekle'ye dokunun.",
-  "installAgain": "İlk açılışta yeniden giriş yapmanız gerekebilir."
+  "installAgain": "İlk açılışta yeniden giriş yapmanız gerekebilir.",
+  "draftButton": "Başlık ve açıklama öner",
+  "draftHint": "Önce fotoğraf ekleyin veya birkaç kelime yazın. Fotoğrafınız ve yazdıklarınız, bu yardımcıyı sağlayan Anthropic şirketine gönderilir.",
+  "draftCheck": "Yayınlamadan önce başlığı ve açıklamayı kontrol edin. Alerjenleri kendiniz ekleyin.",
+  "draftUndo": "Geri al",
+  "draftUnsure": "Ürünün ne olduğunu anlayamadık. Adını yazıp tekrar deneyin.",
+  "draft_start": "Önce fotoğraf ekleyin veya birkaç kelime yazın.",
+  "draft_limit": "Bugünkü öneri hakkınız doldu. Lütfen bunu kendiniz yazın.",
+  "draft_failed": "Öneri hazırlayamadık. Tekrar deneyin veya kendiniz yazın."
 }

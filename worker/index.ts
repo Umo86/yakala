@@ -9,6 +9,7 @@ import { deliver, remind, tidyNotices } from "./notices";
 import { tellEarly } from "./offers";
 import { options } from "./options";
 import { boost } from "./boosts";
+import { draft } from "./writer";
 import { claims, giveMonths, nudge, tellMonth } from "./growth";
 async function photo(env: Config, key: string) {
   const file = /^[0-9a-f-]{36}$/.test(key) ? await env.MEDIA.get(key) : null;
@@ -26,18 +27,21 @@ async function handle(req: Request, env: Config, guest: string | null) {
   if (req.method === "GET") {
     if (pathname.startsWith("/api/photo/"))
       return photo(env, pathname.slice(11));
-    check(pathname.startsWith("/api/auth/google"), 405);
+    check(/^\/api\/auth\/(google|apple)/.test(pathname), 405);
     return auth(env, req, pathname.slice(10), null, guest);
   }
   check(req.method === "POST", 405);
   if (pathname === "/api/stripe/webhook") return webhook(env, req);
+  // Apple sends people back with a form from its own site.
+  if (pathname === "/api/auth/apple/callback")
+    return auth(env, req, "apple/callback", null, guest);
   check(req.headers.get("origin") === origin, 403);
   check(
     req.headers.get("content-type")?.split(";")[0] === "application/json",
     415,
   );
   if (pathname === "/api/marketplace") return market(env.DB);
-  if (pathname === "/api/options") return options(env.DB);
+  if (pathname === "/api/options") return options(env);
   // Pictures are at most 400 KB, so anything larger is refused before reading it.
   const size = req.headers.get("content-length");
   check(size && Number(size) <= 450000, 413);
@@ -54,6 +58,7 @@ async function handle(req: Request, env: Config, guest: string | null) {
   check(uid, 401, "signed_out");
   if (action === "billing")
     return billing(env, uid, body.shop, origin, body.plan);
+  if (action === "draft") return draft(env, uid, body);
   if (action === "boost") return boost(env, uid, body.target, origin);
   return execute(env, uid, action, body);
 }

@@ -132,8 +132,8 @@ test("admins rename, add and hide categories, and the food rules hold", async ()
       ...more,
     });
   await add({});
-  await add({ en: "Tea house", tr: "Çay evi", food: true });
-  const { categories } = await options(DB);
+  await add({ en: "Tea house", tr: "Çay evi", food: true, position: 36 });
+  const { categories } = await options({ DB });
   const id = (en) => categories.find((c) => c.en === en).id;
   expect(categories.map((c) => c.id).indexOf(id("Flowers"))).toBe(3);
   // Anything that is not food needs no allergens or date check.
@@ -161,7 +161,7 @@ test("admins rename, add and hide categories, and the food rules hold", async ()
     shown: false,
     position: 5,
   });
-  const tea = (await options(DB)).categories[0];
+  const tea = (await options({ DB })).categories[0];
   expect(tea).toMatchObject({ en: "Tea houses", food: 1, shown: 0 });
   // The last visible category cannot be hidden.
   sql.prepare("UPDATE categories SET shown=0 WHERE id<>'food'").run();
@@ -197,7 +197,7 @@ test("a new plan price gets a new Stripe price, and the trial follows the plan",
   await refused(plan({ pence: 0 }), 400);
   await refused(plan({ months: 0 }), 400);
   await plan({});
-  const plus = (await options(DB)).plans[1];
+  const plus = (await options({ DB })).plans[1];
   expect(plus).toMatchObject({ en: "Plus", pence: 3999 });
   const sent = stripe();
   await billing(env, "owner", shop, SITE, plus.id);
@@ -397,7 +397,7 @@ test("boosts need enough time left and a Stripe key; admins can give one free", 
     pence: 0,
     until: NOON + 6 * HOUR,
   });
-  expect((await options(DB)).boost).toEqual({ pence: 350, hours: 6 });
+  expect((await options({ DB })).boost).toEqual({ pence: 350, hours: 6 });
   expect((await call("admin", "admin_plans")).boost.sold).toBe(0);
 });
 

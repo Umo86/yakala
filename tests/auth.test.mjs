@@ -1,5 +1,11 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { SignJWT, exportJWK, generateKeyPair } from "jose";
+import {
+  SignJWT,
+  exportJWK,
+  exportPKCS8,
+  generateKeyPair,
+  jwtVerify,
+} from "jose";
 import worker from "../worker/index";
 import { setup } from "./setup.mjs";
 
@@ -174,4 +180,110 @@ test("Google sign-in checks state, nonce and the signed identity", async () => {
   expect((await (await post("private/me", {}, pass(res))).json()).email).toBe(
     "g@example.com",
   );
+});
+test("Apple sign-in signs its request and checks state, nonce and identity", async () => {
+  const mine = await generateKeyPair("ES256", { extractable: true }),
+    theirs = await generateKeyPair("RS256");
+  expect(
+    await status(worker.fetch(new Request(origin + "/api/auth/apple"), env)),
+  ).toBe(503);
+  Object.assign(env, {
+    APPLE_CLIENT_ID: "app.web",
+    APPLE_TEAM_ID: "TEAM",
+    APPLE_KEY_ID: "KEY",
+    // Secrets are often pasted on one line.
+    APPLE_PRIVATE_KEY: (await exportPKCS8(mine.privateKey)).replaceAll(
+      "\n",
+      "\\n",
+    ),
+  });
+  let claims, asked;
+  vi.stubGlobal("fetch", async (url, init) => {
+    if (String(url).endsWith("/auth/keys"))
+      return Response.json({
+        keys: [
+          { ...(await exportJWK(theirs.publicKey)), kid: "k", alg: "RS256" },
+        ],
+      });
+    expect(String(url)).toBe("https://appleid.apple.com/auth/token");
+    asked = new URLSearchParams(init.body);
+    return Response.json({
+      id_token: await new SignJWT(claims)
+        .setProtectedHeader({ alg: "RS256", kid: "k" })
+        .setIssuer("https://appleid.apple.com")
+        .setAudience("app.web")
+        .setExpirationTime("5m")
+        .sign(theirs.privateKey),
+    });
+  });
+  const res = await worker.fetch(new Request(origin + "/api/auth/apple"), env);
+  const query = new URL(res.headers.get("location")).searchParams,
+    cookie = pass(res),
+    state = query.get("state");
+  expect(query.get("response_mode")).toBe("form_post");
+  expect(res.headers.getSetCookie()[0]).toMatch(
+    /HttpOnly; SameSite=None; .*Secure/,
+  );
+  const finish = (state, cookie) => {
+    const body = new URLSearchParams({ code: "c", state }).toString();
+    return worker.fetch(
+      new Request(origin + "/api/auth/apple/callback", {
+        method: "POST",
+        body,
+        headers: {
+          cookie,
+          origin: "https://appleid.apple.com",
+          "content-type": "application/x-www-form-urlencoded",
+          "content-length": String(body.length),
+        },
+      }),
+      env,
+    );
+  };
+  const failed = async (res) =>
+    expect((await res).headers.get("location")).toBe(
+      origin + "/?signin=failed",
+    );
+  claims = {
+    email: "Ap@Example.com",
+    email_verified: "true",
+    nonce: query.get("nonce"),
+  };
+  await failed(finish("wrong", cookie));
+  await failed(finish(state, ""));
+  expect(asked).toBeUndefined();
+  const good = claims;
+  claims = { ...good, nonce: "other" };
+  await failed(finish(state, cookie));
+  claims = { ...good, email_verified: "false" };
+  await failed(finish(state, cookie));
+  claims = good;
+  const done = await finish(state, cookie);
+  expect(done.status).toBe(303);
+  expect(done.headers.get("location")).toBe(origin + "/");
+  expect(done.headers.getSetCookie().at(-1)).toContain("SameSite=Lax");
+  expect((await (await post("private/me", {}, pass(done))).json()).email).toBe(
+    "ap@example.com",
+  );
+  const { payload, protectedHeader } = await jwtVerify(
+    asked.get("client_secret"),
+    mine.publicKey,
+    {
+      issuer: "TEAM",
+      subject: "app.web",
+      audience: "https://appleid.apple.com",
+    },
+  );
+  expect(protectedHeader).toMatchObject({ alg: "ES256", kid: "KEY" });
+  expect(payload.exp - payload.iat).toBeLessThanOrEqual(300);
+});
+test("other ways to sign in are offered only with their keys", async () => {
+  const offered = async () => (await (await post("options")).json()).signin;
+  expect(await offered()).toEqual([]);
+  Object.assign(env, {
+    GOOGLE_CLIENT_ID: "a",
+    GOOGLE_CLIENT_SECRET: "b",
+    APPLE_CLIENT_ID: "c",
+  });
+  expect(await offered()).toEqual(["google"]);
 });
