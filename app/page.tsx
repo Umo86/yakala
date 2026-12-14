@@ -108,7 +108,6 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     [booking, setBooking] = useState(false),
     [trouble, setTrouble] = useState(""),
     [resume, setResume] = useState(false),
-    [failedSign, setFailedSign] = useState(false),
     [told, setTold] = useState("");
   const dialog = useRef<HTMLDialogElement>(null),
     main = useRef<HTMLElement>(null),
@@ -127,11 +126,6 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     if (boost) {
       history.replaceState(null, "", location.pathname + location.hash);
       if (boost === "paid") setTold("boostPaid");
-    }
-    if (new URLSearchParams(location.search).get("signin") === "failed") {
-      history.replaceState(null, "", location.pathname + location.hash);
-      setFailedSign(true);
-      setTimeout(() => M("account"));
     }
   }, []);
   useEffect(() => {
@@ -1200,10 +1194,8 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           ) : (
             <Account
               {...account}
-              failed={failedSign}
               done={async () => {
                 await account.reload();
-                setFailedSign(false);
                 M(resume ? "deal" : "");
                 if (signFirst) R("apply");
                 setSignFirst(false);

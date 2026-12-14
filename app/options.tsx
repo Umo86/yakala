@@ -22,7 +22,6 @@ type Options = {
   categories: Category[];
   plans: Plan[];
   boost: { pence: number; hours: number };
-  signin: string[];
   writer: boolean;
 };
 // What the demo uses, and what the app shows until the server answers.
@@ -45,7 +44,6 @@ const first: Options = {
     },
   ],
   boost: { pence: 200, hours: 24 },
-  signin: [],
   writer: false,
 };
 let current = first;
@@ -79,8 +77,7 @@ export function useOptions() {
   return {
     plans: o.plans,
     boost: o.boost,
-    /** Other ways to sign in, and whether the writing helper is on. Both need keys. */
-    signin: o.signin || [],
+    /** Whether the writing helper is on. It needs a key. */
     writer: !!o.writer,
     price,
     /** The name of a plan or category in the chosen language. */

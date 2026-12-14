@@ -5,7 +5,6 @@ import { renew, turnOff } from "../lib/push";
 import { claimReferral } from "../lib/arrivals";
 import { PaperLinks } from "./papers";
 import { InstallLink } from "./install";
-import { useOptions } from "./options";
 
 export const db =
   process.env.NEXT_PUBLIC_WORKER === "1"
@@ -130,16 +129,15 @@ export function useAccount() {
   }, [uid, email]);
   return { ...account, reload };
 }
-function SignIn({ done, failed }: { done: () => void; failed: boolean }) {
+function SignIn({ done }: { done: () => void }) {
   const t = useTranslations(),
     lang = useLocale(),
-    { signin } = useOptions(),
     [email, setEmail] = useState(""),
     [code, setCode] = useState(""),
     [sent, setSent] = useState(false),
     [test, setTest] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(failed ? "error" : "");
+    [error, setError] = useState("");
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -164,12 +162,6 @@ function SignIn({ done, failed }: { done: () => void; failed: boolean }) {
           email,
         })}
       </p>
-      {!sent &&
-        signin.map((way) => (
-          <a className="wide row via" key={way} href={"/api/auth/" + way}>
-            {t("via", { provider: way === "apple" ? "Apple" : "Google" })}
-          </a>
-        ))}
       {sent ? (
         <label>
           {t("sixDigits")}
@@ -228,14 +220,12 @@ export function Account({
   open,
   done,
   leave,
-  failed,
 }: {
   email: string;
   assigned: string[];
   open: (s: string) => void;
   done: () => void;
   leave: () => void;
-  failed: boolean;
 }) {
   const t = useTranslations();
   return (
@@ -271,7 +261,7 @@ export function Account({
         </>
       ) : db ? (
         <>
-          <SignIn done={done} failed={failed} />
+          <SignIn done={done} />
           <p>{t("signTerms")}</p>
           <PaperLinks apart />
         </>

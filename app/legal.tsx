@@ -115,7 +115,7 @@ const en: Record<PaperName, Paper> = {
         "6. Who else is involved",
         "A shop sees what you reserved, when, and your collection code. It doesn't see your email address. Reviews appear without your name.",
         "Cloudflare hosts Yakala and sends our emails. Stripe handles business subscriptions. If you turn on phone alerts, they travel through Apple, Google, Microsoft or Mozilla, without the message itself.",
-        "Postcodes are looked up with postcodes.io. Maps come from OpenStreetMap or Mapbox, and directions open in Google Maps. These services see your internet address when you use them. Google or Apple is also involved if you sign in with them.",
+        "Postcodes are looked up with postcodes.io. Maps come from OpenStreetMap or Mapbox, and directions open in Google Maps. These services see your internet address when you use them.",
         "If a shop asks for help with writing a deal, the product photo and the shop's words go to Anthropic. Nothing about customers is sent.",
         "Some of these companies may handle data outside the UK. [Safeguards to be confirmed.]",
         "We don't sell your data.",
@@ -127,7 +127,7 @@ const en: Record<PaperName, Paper> = {
       ],
       [
         "8. Cookies and storage",
-        "We use one cookie to keep you signed in, for up to 60 days, and a ten-minute cookie if you sign in with Google or Apple. Your browser also remembers your language, area and saved deals, and a copy of your reservations so they open without a signal.",
+        "We use one cookie to keep you signed in, for up to 60 days. Your browser also remembers your language, area and saved deals, and a copy of your reservations so they open without a signal.",
         "We don't use advertising or tracking cookies.",
       ],
       [
@@ -248,7 +248,7 @@ const tr: Record<PaperName, Paper> = {
         "6. Başka kimler dahil?",
         "İşletme neyi, ne zaman ayırttığınızı ve teslim kodunuzu görür. E-posta adresinizi görmez. Yorumlar adınız olmadan yayınlanır.",
         "Yakala, Cloudflare üzerinde barındırılır ve e-postalarımızı Cloudflare gönderir. İşletme aboneliklerini Stripe yönetir. Telefon bildirimlerini açarsanız bunlar Apple, Google, Microsoft veya Mozilla üzerinden, mesajın içeriği olmadan iletilir.",
-        "Posta kodları postcodes.io ile aranır. Haritalar OpenStreetMap veya Mapbox'tan gelir, yol tarifi Google Haritalar'da açılır. Bu hizmetler, kullandığınızda internet adresinizi görür. Google veya Apple ile giriş yaparsanız onlar da dahil olur.",
+        "Posta kodları postcodes.io ile aranır. Haritalar OpenStreetMap veya Mapbox'tan gelir, yol tarifi Google Haritalar'da açılır. Bu hizmetler, kullandığınızda internet adresinizi görür.",
         "Bir işletme fırsat yazarken yardım isterse ürün fotoğrafı ve işletmenin yazdıkları Anthropic'e gönderilir. Müşterilerle ilgili hiçbir bilgi gönderilmez.",
         "Bu şirketlerden bazıları verileri Birleşik Krallık dışında işleyebilir. [Koruma önlemleri doğrulanacak.]",
         "Verilerinizi satmayız.",
@@ -260,7 +260,7 @@ const tr: Record<PaperName, Paper> = {
       ],
       [
         "8. Çerezler ve depolama",
-        "Oturumunuzu 60 güne kadar açık tutan bir çerez, Google veya Apple ile giriş yaparsanız da on dakikalık bir çerez kullanırız. Tarayıcınız ayrıca dilinizi, bölgenizi, kaydettiğiniz fırsatları ve internet yokken açılabilmesi için rezervasyonlarınızın bir kopyasını saklar.",
+        "Oturumunuzu 60 güne kadar açık tutan bir çerez kullanırız. Tarayıcınız ayrıca dilinizi, bölgenizi, kaydettiğiniz fırsatları ve internet yokken açılabilmesi için rezervasyonlarınızın bir kopyasını saklar.",
         "Reklam veya izleme çerezi kullanmayız.",
       ],
       [

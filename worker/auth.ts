@@ -1,4 +1,3 @@
-import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from "jose";
 import type { Config } from "./billing";
 import { check } from "./store";
 import { digest, pick, random, same, sign } from "./secure";
@@ -18,19 +17,11 @@ const secure = (req: Request) => new URL(req.url).protocol === "https:";
 // The __Host- prefix needs HTTPS, so plain names are used on local http.
 const named = (req: Request, name: string) =>
   (secure(req) ? "__Host-" : "") + name;
-const cookie = (
-  req: Request,
-  name: string,
-  value: string,
-  seconds: number,
-  site = "Lax",
-) =>
+const cookie = (req: Request, name: string, value: string, seconds: number) =>
   named(req, name) +
   "=" +
   value +
-  "; Path=/; HttpOnly; SameSite=" +
-  site +
-  "; Max-Age=" +
+  "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
   seconds +
   (secure(req) ? "; Secure" : "");
 
@@ -44,6 +35,7 @@ export async function identity(env: Config, req: Request) {
     .first<{ profile: string }>();
   return row?.profile ?? null;
 }
+/** Signs someone in. Only call this once the address is proven to be theirs. */
 async function start(env: Config, req: Request, email: string) {
   await env.DB.prepare(
     "INSERT INTO profiles(id,email,created,banned_until) VALUES(?,?,?,coalesce((SELECT until FROM bars WHERE hash=?),0)) ON CONFLICT(email) DO NOTHING",
@@ -172,172 +164,6 @@ async function verifyCode(env: Config, req: Request, body: any) {
   });
 }
 
-/** The other ways to sign in that have their keys. */
-export const providers = (env: Config) => [
-  ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? ["google"] : []),
-  ...(env.APPLE_CLIENT_ID &&
-  env.APPLE_TEAM_ID &&
-  env.APPLE_KEY_ID &&
-  env.APPLE_PRIVATE_KEY
-    ? ["apple"]
-    : []),
-];
-const googleKeys = createRemoteJWKSet(
-  new URL("https://www.googleapis.com/oauth2/v3/certs"),
-);
-async function google(env: Config, req: Request, callback: boolean) {
-  check(
-    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET,
-    503,
-    "not_configured",
-  );
-  const url = new URL(req.url),
-    redirect = url.origin + "/api/auth/google/callback";
-  if (!callback) {
-    const state = random(24);
-    const go = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-    go.search = new URLSearchParams({
-      client_id: env.GOOGLE_CLIENT_ID,
-      redirect_uri: redirect,
-      response_type: "code",
-      scope: "openid email",
-      state: await digest("state:" + state),
-      nonce: await digest("nonce:" + state),
-      prompt: "select_account",
-    }).toString();
-    return new Response(null, {
-      status: 302,
-      headers: {
-        location: go.toString(),
-        "set-cookie": cookie(req, "oauth", state, 600),
-      },
-    });
-  }
-  const headers = new Headers({ location: url.origin + "/?signin=failed" });
-  headers.append("set-cookie", cookie(req, "oauth", "", 0));
-  try {
-    const state = cookies(req).get(named(req, "oauth"));
-    check(
-      state &&
-        same(
-          url.searchParams.get("state") || "",
-          await digest("state:" + state),
-        ),
-    );
-    const res = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      body: new URLSearchParams({
-        code: url.searchParams.get("code") || "",
-        client_id: env.GOOGLE_CLIENT_ID,
-        client_secret: env.GOOGLE_CLIENT_SECRET,
-        redirect_uri: redirect,
-        grant_type: "authorization_code",
-      }),
-    });
-    check(res.ok);
-    const { id_token } = (await res.json()) as { id_token: string };
-    const { payload } = await jwtVerify(id_token, googleKeys, {
-      issuer: ["https://accounts.google.com", "accounts.google.com"],
-      audience: env.GOOGLE_CLIENT_ID,
-      algorithms: ["RS256"],
-      requiredClaims: ["exp", "email"],
-    });
-    check(
-      payload.email_verified === true &&
-        payload.nonce === (await digest("nonce:" + state)),
-    );
-    headers.append("set-cookie", await start(env, req, address(payload.email)));
-    headers.set("location", url.origin + "/");
-  } catch (e) {
-    if (!(e instanceof Response)) console.error("Google sign-in failed", e);
-  }
-  return new Response(null, { status: 302, headers });
-}
-const appleKeys = createRemoteJWKSet(
-  new URL("https://appleid.apple.com/auth/keys"),
-);
-async function apple(env: Config, req: Request, callback: boolean) {
-  // Apple only works over HTTPS. It returns with a form from its own site, and the
-  // browser sends a cookie along with that only when it is marked SameSite=None.
-  check(providers(env).includes("apple") && secure(req), 503, "not_configured");
-  const url = new URL(req.url),
-    id = env.APPLE_CLIENT_ID!,
-    redirect = url.origin + "/api/auth/apple/callback";
-  if (!callback) {
-    const state = random(24);
-    const go = new URL("https://appleid.apple.com/auth/authorize");
-    go.search = new URLSearchParams({
-      client_id: id,
-      redirect_uri: redirect,
-      response_type: "code",
-      response_mode: "form_post",
-      scope: "email",
-      state: await digest("state:" + state),
-      nonce: await digest("nonce:" + state),
-    }).toString();
-    return new Response(null, {
-      status: 302,
-      headers: {
-        location: go.toString(),
-        "set-cookie": cookie(req, "apple", state, 600, "None"),
-      },
-    });
-  }
-  const headers = new Headers({ location: url.origin + "/?signin=failed" });
-  headers.append("set-cookie", cookie(req, "apple", "", 0, "None"));
-  try {
-    const state = cookies(req).get(named(req, "apple")),
-      size = Number(req.headers.get("content-length") || NaN);
-    check(size <= 20000, 413);
-    const form = new URLSearchParams(await req.text());
-    check(
-      state &&
-        same(form.get("state") || "", await digest("state:" + state)) &&
-        form.get("code"),
-    );
-    const secret = await new SignJWT()
-      .setProtectedHeader({ alg: "ES256", kid: env.APPLE_KEY_ID! })
-      .setIssuer(env.APPLE_TEAM_ID!)
-      .setSubject(id)
-      .setAudience("https://appleid.apple.com")
-      .setIssuedAt()
-      .setExpirationTime("5m")
-      .sign(
-        await importPKCS8(
-          env.APPLE_PRIVATE_KEY!.replaceAll("\\n", "\n"),
-          "ES256",
-        ),
-      );
-    const res = await fetch("https://appleid.apple.com/auth/token", {
-      method: "POST",
-      body: new URLSearchParams({
-        code: form.get("code")!,
-        client_id: id,
-        client_secret: secret,
-        redirect_uri: redirect,
-        grant_type: "authorization_code",
-      }),
-    });
-    check(res.ok);
-    const { id_token } = (await res.json()) as { id_token: string };
-    const { payload } = await jwtVerify(id_token, appleKeys, {
-      issuer: "https://appleid.apple.com",
-      audience: id,
-      algorithms: ["RS256"],
-      requiredClaims: ["exp", "email"],
-    });
-    // Apple sends this as a word in some answers.
-    check(
-      [true, "true"].includes(payload.email_verified as string | boolean) &&
-        payload.nonce === (await digest("nonce:" + state)),
-    );
-    headers.append("set-cookie", await start(env, req, address(payload.email)));
-    headers.set("location", url.origin + "/");
-  } catch (e) {
-    if (!(e instanceof Response)) console.error("Apple sign-in failed", e);
-  }
-  return new Response(null, { status: 303, headers });
-}
 export async function auth(
   env: Config,
   req: Request,
@@ -346,14 +172,6 @@ export async function auth(
   guest: string | null,
 ) {
   switch (req.method + " " + action) {
-    case "GET google":
-      return google(env, req, false);
-    case "GET google/callback":
-      return google(env, req, true);
-    case "GET apple":
-      return apple(env, req, false);
-    case "POST apple/callback":
-      return apple(env, req, true);
     case "POST code":
       return sendCode(env, req, body, guest);
     case "POST verify":

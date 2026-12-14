@@ -25,16 +25,11 @@ async function photo(env: Config, key: string) {
 async function handle(req: Request, env: Config, guest: string | null) {
   const { origin, pathname } = new URL(req.url);
   if (req.method === "GET") {
-    if (pathname.startsWith("/api/photo/"))
-      return photo(env, pathname.slice(11));
-    check(/^\/api\/auth\/(google|apple)/.test(pathname), 405);
-    return auth(env, req, pathname.slice(10), null, guest);
+    check(pathname.startsWith("/api/photo/"), 405);
+    return photo(env, pathname.slice(11));
   }
   check(req.method === "POST", 405);
   if (pathname === "/api/stripe/webhook") return webhook(env, req);
-  // Apple sends people back with a form from its own site.
-  if (pathname === "/api/auth/apple/callback")
-    return auth(env, req, "apple/callback", null, guest);
   check(req.headers.get("origin") === origin, 403);
   check(
     req.headers.get("content-type")?.split(";")[0] === "application/json",

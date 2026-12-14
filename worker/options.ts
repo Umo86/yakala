@@ -1,6 +1,5 @@
 import type { Config } from "./billing";
-import { providers } from "./auth";
-/** What can change without new code: categories, plans, the boost price and the features that have their keys. */
+/** What can change without new code: categories, plans, the boost price and whether the writing helper has its key. */
 export async function options(env: Config) {
   const db = env.DB;
   const all = async (sql: string) =>
@@ -16,7 +15,6 @@ export async function options(env: Config) {
       .prepare("SELECT boost_pence AS pence,boost_hours AS hours FROM settings")
       .bind()
       .first<{ pence: number; hours: number }>(),
-    signin: providers(env),
     writer: !!env.ANTHROPIC_API_KEY,
   };
 }

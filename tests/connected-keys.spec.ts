@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { log, signIn } from "./signin";
 import { audit } from "./audit";
-// Features that need a key from outside. The answers here are stand-ins, so nothing is sent or paid.
+// Writing help needs a key from outside. The answer here is a stand-in, so nothing is sent or paid.
 test.skip(!log, "needs the connected app");
-test("other ways to sign in and writing help appear once they have keys", async ({
+test("email is the only way in, and writing help appears once it has a key", async ({
   browser,
   baseURL,
 }) => {
@@ -15,32 +15,23 @@ test("other ways to sign in and writing help appear once they have keys", async 
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
 
-  // Without keys there is no trace of them.
   await page.goto(baseURL!);
   await page.getByRole("button", { name: "Sign in" }).first().click();
   await expect(page.getByLabel("Email")).toBeVisible();
-  await expect(page.getByText("Continue with")).toHaveCount(0);
+  await expect(page.getByText(/Google|Apple/)).toHaveCount(0);
+  await page.screenshot({ path: "test-results/k-signin.png" });
 
   await page.route("**/api/options", async (route) => {
     const res = await route.fetch();
     await route.fulfill({
       json: {
         ...(await res.json()),
-        signin: ["google", "apple"],
         writer: true,
       },
     });
   });
   await page.reload();
   await page.getByRole("button", { name: "Sign in" }).first().click();
-  for (const way of ["Google", "Apple"])
-    await expect(
-      page.getByRole("link", { name: "Continue with " + way }),
-    ).toHaveAttribute("href", "/api/auth/" + way.toLowerCase());
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
-    390,
-  );
-  await page.screenshot({ path: "test-results/k-signin.png" });
   await signIn(page, "owner@yakala.test");
 
   await page.getByRole("button", { name: "Account" }).first().click();
