@@ -17,7 +17,7 @@ From the owner's to-do list of 13 December 2026 and the original brief. Tick an 
 
 - [x] "Claim your shop": profiles built in advance that owners can take over
 - [x] Post a deal in 30 seconds or less on a phone (simulated typing: about 20 seconds for a new product, 4 to post one again; still to be timed with a real shop)
-- [ ] Short demo video in Turkish showing a deal being posted
+- [x] Short demo video in Turkish showing a deal being posted (`demo/yakala-tanitim-tr.mp4`, silent with captions)
 - [x] Reminders to post at the times each shop usually clears stock
 - [x] Monthly report per shop: customers, sales, stock saved from waste
 - [x] "Refer another shop, get an extra free month"

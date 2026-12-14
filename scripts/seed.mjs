@@ -1,8 +1,12 @@
 // Prints SQL that fills a local or private test database with sample shops and deals.
 // Add a number of days to make the deals last longer: node scripts/seed.mjs 14
+// Add "video" after the days to prepare a local database for scripts/video.mjs (it ends every other deal).
 // It also creates owner@, staff@ and admin@yakala.test. The first two work in every shop.
 import { readFileSync } from "node:fs";
-const words = JSON.parse(readFileSync("messages/en.json", "utf8"));
+const video = process.argv[3] === "video";
+const words = JSON.parse(
+  readFileSync(video ? "messages/tr.json" : "messages/en.json", "utf8"),
+);
 const shops = [
   [
     "Anadolu Bakery",
@@ -85,7 +89,13 @@ const text = (v) =>
 const days = Number(process.argv[2]) || 0;
 const now = Date.now(),
   HOUR = 3600000,
-  out = [];
+  out = video
+    ? [
+        "UPDATE deals SET ended=1 WHERE ended=0;",
+        "UPDATE reservations SET status='cancelled',settled=created WHERE status='reserved';",
+        "DELETE FROM login_codes;",
+      ]
+    : [];
 out.push(
   "INSERT INTO profiles(id,email,is_admin) VALUES('seed-owner','owner@yakala.test',0),('seed-admin','admin@yakala.test',1),('seed-staff','staff@yakala.test',0) ON CONFLICT DO NOTHING;",
 );
@@ -164,5 +174,13 @@ out.push(
 for (const product of ["simit", "baklava", "borek"])
   out.push(
     `INSERT INTO wishes SELECT id,'${product}' FROM profiles WHERE id='seed-customer' ON CONFLICT DO NOTHING;`,
+  );
+// The bakery in the video has not posted its simit yet.
+if (video)
+  out.push(
+    `UPDATE deals SET ended=1 WHERE id='seed-${now}-0';`,
+    `UPDATE deals SET business='seed-shop-0' WHERE id='seed-${now}-4';`,
+    "UPDATE businesses SET stamp_reward='Ücretsiz simit' WHERE id='seed-shop-0';",
+    "UPDATE notices SET seen=1;",
   );
 console.log(out.join("\n"));
