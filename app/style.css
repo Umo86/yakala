@@ -2369,3 +2369,83 @@ footer .paperLinks {
   border: 1px solid #d8e1d9;
   border-radius: 14px;
 }
+.scrollTable {
+  overflow-x: auto;
+  margin: 14px 0;
+  border: 1px solid #d8e1d9;
+  border-radius: 16px;
+  background: #fff;
+}
+.scrollTable table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.scrollTable th,
+.scrollTable td {
+  padding: 12px 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.scrollTable th:first-child {
+  text-align: left;
+  white-space: nowrap;
+}
+.scrollTable thead th {
+  color: #55645c;
+  font-size: 14px;
+  vertical-align: bottom;
+}
+.scrollTable tbody tr {
+  border-top: 1px solid #e6ece7;
+}
+.planPicker {
+  border: 0;
+  padding: 0;
+  margin: 10px 0;
+}
+.branchRow {
+  padding: 12px 0;
+  border-bottom: 1px solid #e6ece7;
+}
+.branchRow .badge {
+  margin-left: auto;
+}
+.boost {
+  margin-top: 10px;
+}
+.extras .sponsored {
+  background: #eef1ee;
+  color: #3d4a43;
+}
+.otherBranches {
+  display: block;
+  margin: 24px 0;
+}
+.otherBranches button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  text-align: left;
+}
+.otherBranches button span span {
+  display: block;
+  color: #55645c;
+}
+.scrollTable th,
+.scrollTable td {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (max-width: 600px) {
+  .scrollTable th,
+  .scrollTable td {
+    padding: 11px 7px;
+  }
+  .scrollTable th:first-child {
+    padding-left: 14px;
+  }
+  .scrollTable thead th {
+    font-size: 13px;
+  }
+}

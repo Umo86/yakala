@@ -47,15 +47,15 @@ From the owner's to-do list of 13 December 2026 and the original brief. Tick an 
 
 ## Numbers to track
 
-- [ ] Active shops per week, deals posted per week, reservations, pickup rate
+- [x] Active shops per week, deals posted per week, reservations, pickup rate
 
 ## Rest of the original brief
 
 - [x] Recurring offers, dine-in or takeaway, redemption limits, call and book buttons
-- [ ] Several branches per business
+- [x] Several branches per business
 - [x] Waste-saved badge to share
-- [ ] Paid boosts (Stripe test mode)
-- [ ] Admin-managed categories and plans
+- [x] Paid boosts (Stripe test mode)
+- [x] Admin-managed categories and plans
 - [ ] Install prompt, accessibility and speed pass
 - [ ] AI help with titles and descriptions (needs a Claude API key)
 - [ ] Google and Apple sign-in (need credentials)

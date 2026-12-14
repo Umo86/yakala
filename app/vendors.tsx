@@ -29,7 +29,8 @@ import { Rating } from "./perks";
 import { Hygiene } from "./safety";
 import { Reach } from "./offers";
 import { useKilos } from "./daily";
-import { foods, ratings } from "../lib/business";
+import { ratings } from "../lib/business";
+import { useOptions } from "./options";
 
 export function EditShop({
   shop,
@@ -46,7 +47,7 @@ export function EditShop({
         ...shop,
         ...JSON.parse(sessionStorage.getItem("profile-" + shop.id) || "{}"),
       };
-  const food = foods.includes(shop.category || "");
+  const food = useOptions().isFood(shop.category);
   return (
     <details className="profileEditor">
       <summary>
@@ -278,15 +279,20 @@ export function Vendors({
 }
 export function Storefront({
   group,
+  others,
+  visit,
   following,
   follow,
 }: {
+  others: Group[];
+  visit: (d: Deal) => void;
   group: Group;
   following: boolean;
   follow: () => void;
 }) {
   const { d, rows, distance } = group,
     t = useTranslations(),
+    { category, isFood } = useOptions(),
     kilos = useKilos(),
     [copy, set] = useState("");
   return (
@@ -418,7 +424,7 @@ export function Storefront({
             <Emblem d={d} />
             <div>
               <p>
-                {t(d.shopCategory || d.category!)} · {distance} mi
+                {category(d.shopCategory || d.category)} · {distance} mi
               </p>
               <h1>{d.shop}</h1>
               {!!d.ratings && <Rating value={d.rating!} count={d.ratings} />}
@@ -433,7 +439,7 @@ export function Storefront({
             <Clock3 />
             {d.hours}
           </p>
-          {foods.includes(d.shopCategory || d.category!) && (
+          {isFood(d.shopCategory || d.category) && (
             <Hygiene value={d.hygiene} />
           )}
           {d.publicPhone && (
@@ -500,6 +506,22 @@ export function Storefront({
           </div>
         </div>
       </section>
+      {others.length > 0 && (
+        <nav className="otherBranches" aria-label={t("otherBranches")}>
+          <h2>{t("otherBranches")}</h2>
+          {others.map((g) => (
+            <button key={g.d.shopId} onClick={() => visit(g.d)}>
+              <MapPin />
+              <span>
+                <strong>{g.d.shop}</strong>
+                <span>
+                  {g.d.address} · {g.distance} mi
+                </span>
+              </span>
+            </button>
+          ))}
+        </nav>
+      )}
       <h2 className="products">
         {t("shopOffers")} ({rows.length})
       </h2>

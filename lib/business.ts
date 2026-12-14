@@ -30,6 +30,7 @@ export type Application = Details & {
   claim?: string;
   known_phone?: string | null;
   inviter?: string | null;
+  main_shop?: string | null;
 };
 export const sample: Details = {
   name: "Ada Bakery",

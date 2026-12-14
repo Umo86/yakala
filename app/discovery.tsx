@@ -10,7 +10,7 @@ import {
   lookup,
   placeName,
 } from "../lib/market";
-import { categories } from "../lib/business";
+import { useOptions } from "./options";
 import { Deal } from "../lib/catalog";
 export function Locate({ set }: { set: (p: Point, label: string) => void }) {
   const t = useTranslations(),
@@ -79,17 +79,18 @@ export function Toolbar({
   flip: () => void;
 }) {
   const t = useTranslations(),
+    { pick, category } = useOptions(),
     [more, F] = useState(false);
   return (
     <div className="filterBar">
       <div className="chips">
-        {["", ...categories].map((k) => (
+        {["", ...pick(filter.category)].map((k) => (
           <button
             key={k}
             aria-pressed={filter.category === k}
             onClick={() => set({ ...filter, category: k })}
           >
-            {t(k || "allCats")}
+            {k ? category(k) : t("allCats")}
           </button>
         ))}
       </div>

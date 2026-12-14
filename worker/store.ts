@@ -1,4 +1,6 @@
-import { categories, foods, ratings } from "../lib/business";
+import { ratings } from "../lib/business";
+import { kinds, type Kinds } from "./options";
+import { branches, mayBranch } from "./branches";
 import type { Config } from "./billing";
 import { cancel, counter, mine, reserve, scan, settle } from "./reservations";
 import { announce, notices } from "./notices";
@@ -65,10 +67,10 @@ export function london(d: Date) {
     .replace(" ", "T");
 }
 export const londonDay = (d: Date) => london(d).slice(0, 10);
-export function trial(now: Date) {
+export function trial(now: Date, months = 3) {
   const d = new Date(london(now) + "Z"),
     day = d.getUTCDate();
-  d.setUTCMonth(d.getUTCMonth() + 4, 0);
+  d.setUTCMonth(d.getUTCMonth() + months + 1, 0);
   d.setUTCDate(Math.min(day, d.getUTCDate()));
   const summer = new Date(+d - 3600000);
   return (
@@ -76,13 +78,13 @@ export function trial(now: Date) {
     now.getUTCMilliseconds()
   );
 }
-function application(d: any) {
+function application(d: any, all: Kinds) {
   const { name, category, address, postcode, phone, hours, logo } = d;
   const registered = d.registered === true;
-  check(registered || !foods.includes(category), 400, "not_registered");
+  check(registered || !all.get(category), 400, "not_registered");
   check(
     text(name, 90, 2) &&
-      categories.includes(category) &&
+      all.has(category) &&
       text(address, 180, 3) &&
       text(hours) &&
       text(phone, 24) &&
@@ -102,7 +104,7 @@ function application(d: any) {
     registered,
   });
 }
-function listing(d: any) {
+function listing(d: any, all: Kinds) {
   const {
     title,
     price,
@@ -163,7 +165,7 @@ function listing(d: any) {
     text(title, 150, 2) &&
       integer(original, 1000000) &&
       integer(price, original - 1) &&
-      categories.includes(category) &&
+      all.has(category) &&
       (stock === null || integer(stock, 9999)) &&
       integer(minutes, 1440),
   );
@@ -186,7 +188,7 @@ function listing(d: any) {
   );
   check(
     text(description, 2000, 0) &&
-      text(allergens, 1000, foods.includes(category) ? 1 : 0),
+      text(allergens, 1000, all.get(category) ? 1 : 0),
   );
   for (const day of [use_by, best_before])
     check(
@@ -228,16 +230,12 @@ function listing(d: any) {
     to,
     limit,
     cap,
-    serve: foods.includes(category) ? serve : null,
+    serve: all.get(category) ? serve : null,
   });
 }
 /** Food is only posted or changed by somebody who confirms its date. */
-const inDate = (details: any, confirmed: unknown) =>
-  check(
-    confirmed === true || !foods.includes(details.category),
-    400,
-    "confirm_date",
-  );
+const inDate = (details: any, confirmed: unknown, all: Kinds) =>
+  check(confirmed === true || !all.get(details.category), 400, "confirm_date");
 /** Saves a new deal. A later "opens" keeps it hidden until then. */
 export async function insertDeal(
   env: Config,
@@ -247,11 +245,12 @@ export async function insertDeal(
   opens: number,
   confirmed: unknown,
 ) {
-  inDate(details, confirmed);
+  const all = await kinds(env);
+  inDate(details, confirmed, all);
   const q = (sql: string, ...params: any[]) =>
     env.DB.prepare(sql).bind(...params);
   const now = Date.now(),
-    data = listing(details),
+    data = listing(details, all),
     id = crypto.randomUUID();
   const recent = await q(
     "SELECT count(*) AS n FROM deals WHERE business=? AND created>?",
@@ -297,11 +296,11 @@ export async function market(db: D1Database, early = false) {
     .prepare(
       "SELECT d.id,d.business,d.details,d.stock,d.opens," +
         USED +
-        ",(SELECT coalesce(sum(quantity*grams),0) FROM reservations WHERE business=b.id AND status='collected') AS rescued,b.featured,b.features,b.stamp_goal,b.stamp_reward,(SELECT round(avg(stars),1) FROM reviews WHERE business=b.id AND hidden=0) AS rating,(SELECT count(*) FROM reviews WHERE business=b.id AND hidden=0) AS ratings,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? AND d.opens<=? " +
+        ",(SELECT coalesce(sum(quantity*grams),0) FROM reservations WHERE business=b.id AND status='collected') AS rescued,coalesce(b.parent,b.id) AS brand,(SELECT max(until) FROM boosts WHERE deal=d.id) AS boosted,b.featured,b.features,b.stamp_goal,b.stamp_reward,(SELECT round(avg(stars),1) FROM reviews WHERE business=b.id AND hidden=0) AS rating,(SELECT count(*) FROM reviews WHERE business=b.id AND hidden=0) AS ratings,a.details AS store FROM deals d JOIN active_shops b ON d.business=b.id JOIN applications a ON a.id=b.id WHERE d.ended=0 AND d.ends>? AND d.opens<=? " +
         (early
           ? "AND d.opens>? AND d.stock>0 AND NOT coalesce(json_extract(d.details,'$.flash'),0) "
           : "") +
-        "ORDER BY d.stock=0,d.ends LIMIT 200",
+        "ORDER BY d.stock=0,coalesce(boosted,0)>unixepoch()*1000 DESC,d.ends LIMIT 200",
     )
     .bind(now, early ? now + 86400000 : now, ...(early ? [now] : []))
     .all<any>();
@@ -332,7 +331,9 @@ function present(r: any) {
       id: r.id,
       business_id: r.business,
       used: r.used,
+      boosted: r.boosted > Date.now() ? r.boosted : 0,
     },
+    brand: r.brand,
     shop: name,
     logo,
     bio,
@@ -429,7 +430,7 @@ export async function execute(
         await q(
           "SELECT d.id,d.business,d.details,d.stock,d.opens," +
             USED +
-            ",a.details AS store FROM deals d JOIN applications a ON a.id=d.business JOIN memberships m ON m.business=d.business WHERE m.profile=? AND d.business=? AND d.ended=0 AND d.ends>? ORDER BY d.ends LIMIT 200",
+            ",(SELECT max(until) FROM boosts WHERE deal=d.id) AS boosted,a.details AS store FROM deals d JOIN applications a ON a.id=d.business JOIN memberships m ON m.business=d.business WHERE m.profile=? AND d.business=? AND d.ended=0 AND d.ends>? ORDER BY d.ends LIMIT 200",
           uid,
           shop,
           Date.now(),
@@ -440,6 +441,7 @@ export async function execute(
       return (
         await q(
           `SELECT a.id,a.details,a.submitted,a.status,a.applicant,a.reason,a.claim,
+            (SELECT json_extract(details,'$.name') FROM applications WHERE id=a.branch_of) AS main_shop,
             CASE WHEN ?2=1 THEN json_extract(p.details,'$.phone') END AS known_phone,
             CASE WHEN ?2=1 THEN (SELECT json_extract(details,'$.name') FROM applications WHERE id=a.invited_by) END AS inviter
            FROM applications a LEFT JOIN prospects p ON p.id=a.claim WHERE a.applicant=?1 OR ?2=1 ORDER BY a.submitted DESC LIMIT 100`,
@@ -450,7 +452,9 @@ export async function execute(
     }
     case "apply_business": {
       check(details);
-      application(details);
+      const all = await kinds(env);
+      application(details, all);
+      if (body.branch) await mayBranch(env, uid, body.branch);
       const id = crypto.randomUUID();
       const recent = await q(
         "SELECT count(*) AS n FROM applications WHERE applicant=? AND submitted>?",
@@ -458,13 +462,13 @@ export async function execute(
         new Date(Date.now() - 86400000).toISOString(),
       ).first<{ n: number }>();
       check(recent!.n < 5, 429, "submission_limit");
-      const saved = application({
-        ...details,
-        logo: await keep(env, details.logo, 90000),
-      });
+      const saved = application(
+        { ...details, logo: await keep(env, details.logo, 90000) },
+        all,
+      );
       try {
         const r = await q(
-          `INSERT INTO applications(id,applicant,details,submitted,claim,invited_by) SELECT ?,?,?,?,
+          `INSERT INTO applications(id,applicant,details,submitted,branch_of,claim,invited_by) SELECT ?,?,?,?,?,
             (SELECT id FROM prospects WHERE id=? AND claimed IS NULL),
             (SELECT id FROM businesses b WHERE ref_code=? AND suspended=0 AND NOT EXISTS (SELECT 1 FROM memberships WHERE business=b.id AND profile=?))
            WHERE (SELECT count(*) FROM applications WHERE applicant=? AND submitted>?)<5`,
@@ -472,8 +476,9 @@ export async function execute(
           uid,
           saved,
           new Date().toISOString(),
+          body.branch || null,
           text(body.claim, 80) ? body.claim : null,
-          text(body.from, 8) ? body.from.toUpperCase() : null,
+          !body.branch && text(body.from, 8) ? body.from.toUpperCase() : null,
           uid,
           uid,
           new Date(Date.now() - 86400000).toISOString(),
@@ -559,7 +564,7 @@ export async function execute(
     case "my_shops":
       return (
         await q(
-          "SELECT b.id,a.details,b.trial_end,b.subscription,b.suspended,b.suspend_reason,b.free_until,b.tell_followers,b.nudge,b.features,b.stamp_goal,b.stamp_reward,(SELECT count(*) FROM follows WHERE business=b.id) AS followers,(SELECT coalesce(sum(quantity*grams),0) FROM reservations WHERE business=b.id AND status='collected') AS rescued,(SELECT json_object('lat',json_extract(details,'$.lat'),'lng',json_extract(details,'$.lng')) FROM deals WHERE business=b.id AND json_extract(details,'$.lat') IS NOT NULL ORDER BY created DESC LIMIT 1) AS spot,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
+          "SELECT b.id,a.details,b.parent,(SELECT json_extract(details,'$.name') FROM applications WHERE id=b.parent) AS main_shop,b.trial_end,b.subscription,b.suspended,b.suspend_reason,b.free_until,b.tell_followers,b.nudge,b.features,b.stamp_goal,b.stamp_reward,(SELECT count(*) FROM follows WHERE business=b.id) AS followers,(SELECT coalesce(sum(quantity*grams),0) FROM reservations WHERE business=b.id AND status='collected') AS rescued,(SELECT json_object('lat',json_extract(details,'$.lat'),'lng',json_extract(details,'$.lng')) FROM deals WHERE business=b.id AND json_extract(details,'$.lat') IS NOT NULL ORDER BY created DESC LIMIT 1) AS spot,m.role,s.id AS enabled FROM memberships m JOIN businesses b ON m.business=b.id JOIN applications a ON a.id=b.id LEFT JOIN active_shops s ON s.id=b.id WHERE profile=?",
           uid,
         ).all<any>()
       ).results.map((r) => ({
@@ -577,14 +582,17 @@ export async function execute(
         features: JSON.parse(r.features),
         rule: { goal: r.stamp_goal, reward: r.stamp_reward },
         role: r.role,
+        parent: r.parent,
+        main_shop: r.main_shop,
         ...(r.role === "owner"
           ? { trial_end: r.trial_end, customer: !!r.subscription }
           : {}),
       }));
     case "publish_deal": {
       check(details && text(shop) && (!target || text(target)));
-      listing(details);
-      inDate(details, body.confirmed);
+      const all = await kinds(env);
+      listing(details, all);
+      inDate(details, body.confirmed, all);
       check(await q(ACCESS, uid, shop).first(), 403);
       const now = Date.now(),
         ends = Date.parse(details.ends),
@@ -617,11 +625,14 @@ export async function execute(
         // Apply the change staff made, so reservations since the form opened still count.
         const change = details.stock === null ? 0 : details.stock - body.seen;
         check(Number.isInteger(change));
-        const data = listing({
-          ...details,
-          flash: !!old.flash,
-          photo: await keep(env, details.photo, 400000, old.photo),
-        });
+        const data = listing(
+          {
+            ...details,
+            flash: !!old.flash,
+            photo: await keep(env, details.photo, 400000, old.photo),
+          },
+          all,
+        );
         const r = await q(
           "UPDATE deals SET details=?,ends=?,opens=?,stock=stock+?,confirmed=?,confirmed_by=? WHERE id=? AND business=? AND ended=0 AND ends>? AND (stock IS NULL OR stock+?>=0)",
           data,
@@ -664,7 +675,15 @@ export async function execute(
       return true;
     }
     default: {
-      for (const part of [tools, perks, safety, daily, growth, offers]) {
+      for (const part of [
+        tools,
+        perks,
+        safety,
+        daily,
+        growth,
+        offers,
+        branches,
+      ]) {
         const done = await part(env, user, action, body);
         if (done !== undefined) return done;
       }

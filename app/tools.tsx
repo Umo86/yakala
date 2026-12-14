@@ -10,7 +10,7 @@ import {
 import { db, problem } from "./account";
 import { pounds } from "./reservations";
 import { features } from "../lib/features";
-import { foods } from "../lib/business";
+import { useOptions } from "./options";
 import { StampRule } from "./perks";
 import { Nudge } from "./growth";
 import { london, Shop } from "../lib/market";
@@ -100,6 +100,7 @@ export function Templates({
   posted: () => Promise<void>;
   adapt: (template: any) => void;
 }) {
+  const { isFood } = useOptions();
   const t = useTranslations(),
     [rows, setRows] = useState<any[]>([]),
     [busy, setBusy] = useState(""),
@@ -170,7 +171,7 @@ export function Templates({
                 aria-label={t(post) + ": " + r.title}
                 onClick={() => {
                   if (r.dated) adapt(r);
-                  else if (foods.includes(r.category) && asking !== r.id) {
+                  else if (isFood(r.category) && asking !== r.id) {
                     setAgreed(false);
                     setAsking(r.id);
                   } else act("post_template", r.id);

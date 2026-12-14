@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeft } from "lucide-react";
 import { catalog } from "../lib/catalog";
+import { useOptions } from "./options";
 export default function Dashboard({
   role,
   manage,
@@ -13,6 +14,7 @@ export default function Dashboard({
 }) {
   const [section, B] = useState("dash"),
     admin = role === "admin",
+    { cost } = useOptions(),
     t = useTranslations();
   return (
     <>
@@ -52,8 +54,8 @@ export default function Dashboard({
         </div>
       ) : section === "settings" || section === "bill" ? (
         <article className="info">
-          <h2>{t("trial")}</h2>
-          <p>{t("intro")}</p>
+          <h2>{t("trial", cost())}</h2>
+          <p>{t("intro", cost())}</p>
           {t("commission")}
         </article>
       ) : (

@@ -54,7 +54,7 @@ import { ReportProblem } from "./safety";
 import { Countdown, Share, Wishes } from "./daily";
 import { Limits, OfferPass, Reach, useWhen } from "./offers";
 import { inDeal } from "../lib/products";
-import { foods } from "../lib/business";
+import { loadOptions, useOptions } from "./options";
 export default function Page() {
   const [lang, L] = useState("en");
   useEffect(() => {
@@ -82,6 +82,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
   const t = useTranslations(),
     when = useWhen(),
     moment = useMoment(),
+    { isFood } = useOptions(),
     account = useAccount();
   const [area, A] = useState(0),
     [view, V] = useState("discover"),
@@ -105,6 +106,13 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     if (db) {
       keepReferral();
       keepShopInvite();
+      loadOptions();
+    }
+    // Back from paying for a boost.
+    const boost = new URLSearchParams(location.search).get("boost");
+    if (boost) {
+      history.replaceState(null, "", location.pathname + location.hash);
+      if (boost === "paid") setTold("boostPaid");
     }
     if (new URLSearchParams(location.search).get("signin") === "failed") {
       history.replaceState(null, "", location.pathname + location.hash);
@@ -253,6 +261,8 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
   const active = items.filter((d) => !d.ends || d.end > now);
   // Deals this customer may reserve before everyone else.
   const early = (d: Deal) => account.early && !!now && d.opens! > now;
+  // A paid boost lifts a deal for people nearby, and is always labelled.
+  const lifted = (d: Deal) => !!now && d.boosted! > now && miles(d) <= 3;
   const groups = directory(active, miles),
     group = groups.find((x) => x.d.shopId === route.slice(6));
   const home = view === "discover" && !shopRoute && !all && !paper;
@@ -310,6 +320,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           .sort((a, b) =>
             sort === "sort"
               ? +early(b) - +early(a) ||
+                +lifted(b) - +lifted(a) ||
                 +!!b.flash - +!!a.flash ||
                 miles(a) - miles(b)
               : sort === "end"
@@ -330,8 +341,16 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           {miles(d)} mi
         </div>
         <h2>{d.title || t(d.key)}</h2>
-        {(d.bag || d.drop || d.flash || d.serve || early(d)) && (
+        {(d.boosted! > now ||
+          d.bag ||
+          d.drop ||
+          d.flash ||
+          d.serve ||
+          early(d)) && (
           <div className="row extras">
+            {d.boosted! > now && (
+              <small className="sponsored">{t("sponsored")}</small>
+            )}
             {early(d) && (
               <small className="first">
                 {t("firstPick", { time: moment(d.opens!) })}
@@ -586,6 +605,13 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               <Storefront
                 key={group.d.shopId}
                 group={group}
+                visit={visit}
+                others={groups.filter(
+                  (g) =>
+                    !!g.d.brand &&
+                    g.d.brand === group.d.brand &&
+                    g.d.shopId !== group.d.shopId,
+                )}
                 following={account.follows.includes(group.d.shopId!)}
                 follow={() =>
                   follow(
@@ -617,7 +643,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 )}
               </>
             )}
-            {home && (told === "accountGone" || told === "dealGone") && (
+            {home && /^(accountGone|dealGone|boostPaid)$/.test(told) && (
               <p role="status" className="invitation">
                 {t(told)}
               </p>
@@ -731,9 +757,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   {t("saveSearch")}
                 </button>
                 {told &&
-                  !/^(accountGone|dealGone|flash_near_ok)$/.test(told) && (
-                    <p role="status">{t(told)}</p>
-                  )}
+                  !/^(accountGone|dealGone|boostPaid|flash_near_ok)$/.test(
+                    told,
+                  ) && <p role="status">{t(told)}</p>}
               </div>
             )}
             {failed && (
@@ -959,7 +985,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   {t("allergens")} ·{" "}
                   {detail.allergens || (!detail.title ? t("sampleFood") : "—")}
                 </p>
-                {foods.includes(detail.category!) && (
+                {isFood(detail.category) && (
                   <p className="askFirst">{t("askAllergens")}</p>
                 )}
                 {detail.use_by && (

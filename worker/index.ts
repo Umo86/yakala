@@ -7,6 +7,8 @@ import { open } from "./tools";
 import { publicReviews } from "./perks";
 import { deliver, remind, tidyNotices } from "./notices";
 import { tellEarly } from "./offers";
+import { options } from "./options";
+import { boost } from "./boosts";
 import { claims, giveMonths, nudge, tellMonth } from "./growth";
 async function photo(env: Config, key: string) {
   const file = /^[0-9a-f-]{36}$/.test(key) ? await env.MEDIA.get(key) : null;
@@ -35,6 +37,7 @@ async function handle(req: Request, env: Config, guest: string | null) {
     415,
   );
   if (pathname === "/api/marketplace") return market(env.DB);
+  if (pathname === "/api/options") return options(env.DB);
   // Pictures are at most 400 KB, so anything larger is refused before reading it.
   const size = req.headers.get("content-length");
   check(size && Number(size) <= 450000, 413);
@@ -49,7 +52,9 @@ async function handle(req: Request, env: Config, guest: string | null) {
     uid = await identity(env, req);
   if (!uid && action === "me") return null;
   check(uid, 401, "signed_out");
-  if (action === "billing") return billing(env, uid, body.shop, origin);
+  if (action === "billing")
+    return billing(env, uid, body.shop, origin, body.plan);
+  if (action === "boost") return boost(env, uid, body.target, origin);
   return execute(env, uid, action, body);
 }
 // Actions that can create a notice, so phones hear about it straight away.

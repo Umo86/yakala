@@ -4,9 +4,11 @@ import { ArrowLeft, Search } from "lucide-react";
 import { db, problem } from "./account";
 import { pounds, useMoment } from "./reservations";
 import { Prospects } from "./growth";
+import { Categories, Plans, Weeks } from "./plans";
 
 const tabs = [
   "dash",
+  "weeks",
   "reports",
   "shops",
   "prospects",
@@ -14,6 +16,8 @@ const tabs = [
   "appeals",
   "deals",
   "reviews",
+  "categories",
+  "plans",
   "settings",
   "log",
 ];
@@ -37,6 +41,9 @@ export default function Admin({
     [error, setError] = useState("");
   const source = {
     dash: "admin_stats",
+    weeks: "admin_weeks",
+    categories: "admin_categories",
+    plans: "admin_plans",
     shops: "admin_shops",
     prospects: "admin_prospects",
     customers: "admin_customers",
@@ -162,6 +169,9 @@ export default function Admin({
         tab === "reviews" &&
         value.map((r: any) => <ReviewRow key={r.id} r={r} act={act} />)}
       {value && tab === "settings" && <Rules s={value} act={act} />}
+      {value && tab === "weeks" && <Weeks rows={value} />}
+      {value && tab === "categories" && <Categories rows={value} act={act} />}
+      {value && tab === "plans" && <Plans value={value} act={act} />}
       {value && tab === "log" && <Log rows={value} />}
     </div>
   );
@@ -317,11 +327,13 @@ function ShopRow({ b, act }: { b: any; act: Act }) {
       <p>
         {b.free_until > Date.now()
           ? t("freeTo", { date: date(b.free_until) })
-          : b.status === "trialing"
-            ? t("trialTo", { date: date(b.trial_end) })
-            : b.status === "active"
-              ? t("paidTo", { date: date(b.period_end) })
-              : t("noPlan")}
+          : b.branch
+            ? t("isBranch")
+            : b.status === "trialing"
+              ? t("trialTo", { date: date(b.trial_end) })
+              : b.status === "active"
+                ? t("paidTo", { date: date(b.period_end) })
+                : t("noPlan")}
       </p>
       <form
         className="row codeForm"
@@ -438,6 +450,15 @@ function DealRow({ d, act }: { d: any; act: Act }) {
         {t("allergens")} · {d.allergens || "—"}
         {d.use_by && " · " + t("useBy") + " " + d.use_by}
       </p>
+      {d.boosted > Date.now() ? (
+        <p>
+          {t("boostedUntil", { time: moment(Math.min(d.boosted, d.ends)) })}
+        </p>
+      ) : (
+        <button onClick={() => act("boost", { target: d.id })}>
+          {t("boostFree")}
+        </button>
+      )}
       <Ask
         label="removeDeal"
         hint="removeDealHint"

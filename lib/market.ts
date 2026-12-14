@@ -33,6 +33,9 @@ export type Shop = {
   rating?: number | null;
   ratings?: number;
   stamps?: { goal: number; reward: string } | null;
+  brand?: string;
+  parent?: string | null;
+  main_shop?: string | null;
 };
 export const centres = [
   { lat: 51.577, lng: -0.098 },
@@ -205,6 +208,7 @@ export function convert(d: any, s: Shop): Deal {
     rescued: s.rescued,
     shopCategory: s.category,
     shopId: s.id,
+    brand: s.brand,
     featured: s.featured,
     hygiene: s.hygiene,
     rating: s.rating,

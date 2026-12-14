@@ -194,7 +194,11 @@ test("follow, get an alert, and be looked after by an admin", async ({
 
   await admin.getByRole("button", { name: "Businesses", exact: true }).click();
   await expect(
-    admin.locator("article").filter({ hasText: "owner@yakala.test" }),
+    // Branches left by another test are not counted.
+    admin
+      .locator("article")
+      .filter({ hasText: "owner@yakala.test" })
+      .filter({ hasNotText: "Branch, covered by" }),
   ).toHaveCount(6);
   await admin.screenshot({ path: "test-results/a-shops.png" });
   await admin

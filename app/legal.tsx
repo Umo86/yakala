@@ -63,7 +63,8 @@ const en: Record<PaperName, Paper> = {
       ],
       [
         "6. What businesses pay",
-        "Yakala is free for the first three months, then costs the monthly price shown in the app when you sign up. We take no commission. You can cancel from your billing page.",
+        "Yakala starts with a free period, then costs a monthly price. The app shows both before you sign up. We take no commission. You can cancel from your billing page.",
+        "You can also pay to boost a deal, which moves it up nearby results for the time shown. Customers see it marked as sponsored. If the deal has already ended when the payment arrives, we refund it.",
       ],
       [
         "7. Reviews",
@@ -193,7 +194,8 @@ const tr: Record<PaperName, Paper> = {
       ],
       [
         "6. İşletmeler ne öder?",
-        "Yakala ilk üç ay ücretsizdir. Sonrasında, kaydolurken uygulamada gösterilen aylık ücret alınır. Komisyon almayız. Aboneliğinizi faturalandırma sayfanızdan iptal edebilirsiniz.",
+        "Yakala ücretsiz bir dönemle başlar, sonrasında aylık ücret alınır. Uygulama, kaydolmadan önce ikisini de gösterir. Komisyon almayız. Aboneliğinizi faturalandırma sayfanızdan iptal edebilirsiniz.",
+        "Bir fırsatı ücret karşılığında öne çıkarabilirsiniz. Fırsat, belirtilen süre boyunca yakındaki sonuçlarda üst sıraya taşınır ve müşterilere sponsorlu olarak gösterilir. Ödeme geldiğinde fırsat sona ermişse ücreti iade ederiz.",
       ],
       [
         "7. Yorumlar",

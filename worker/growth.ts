@@ -253,12 +253,12 @@ export async function tellMonth(env: Config, now: number) {
 export async function giveMonths(env: Config, now: number) {
   const { results } = await bind(
     env,
-    `SELECT a.id,b.id AS shop,b.customer,b.subscription IS NOT NULL AND b.status IN ('active','trialing','past_due') AS billed
+    `SELECT a.id,b.id AS shop,b.customer,b.subscription,b.subscription IS NOT NULL AND b.status IN ('active','trialing','past_due') AS billed
      FROM applications a JOIN businesses b ON b.id=a.invited_by WHERE a.ref_paid=1 AND b.suspended=0 LIMIT 10`,
   ).all<any>();
   for (const r of results)
     try {
-      if (r.billed) await creditMonth(env, r.customer, r.id);
+      if (r.billed) await creditMonth(env, r, r.id);
       await env.DB.batch([
         ...(r.billed
           ? []

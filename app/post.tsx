@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, Plus } from "lucide-react";
-import { categories } from "../lib/business";
+import { useOptions } from "./options";
+import { PlanPicker } from "./plans";
+import { Boost, Branches } from "./branches";
 import { Deal } from "../lib/catalog";
 import { EditShop } from "./vendors";
 import { db, problem } from "./account";
@@ -51,6 +53,9 @@ export default function Post({
     [draft, setDraft] = useState<Deal | null>(null),
     [kept, setKept] = useState(0),
     [keptNote, setKeptNote] = useState({ id: "", text: "" }),
+    { plans, cost } = useOptions(),
+    [plan, setPlan] = useState(""),
+    [billError, setBillError] = useState(""),
     moment = useMoment(),
     when = useWhen(),
     t = useTranslations();
@@ -70,6 +75,7 @@ export default function Post({
     };
   }, []);
   const shop = stores.find((s) => s.id === id);
+  const chosen = plans.find((p) => p.id === plan) || plans[0];
   const [own, setOwn] = useState<Deal[]>([]);
   const loadOwn = useCallback(async () => {
     if (!db || !shop) return;
@@ -147,6 +153,8 @@ export default function Post({
                   {stores.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
+                      {stores.filter((x) => x.name === s.name).length > 1 &&
+                        " · " + s.postcode}
                     </option>
                   ))}
                 </select>
@@ -208,7 +216,19 @@ export default function Post({
                       shop={shop.name}
                     />
                   )}
-                  <InviteShop key={"invite-" + shop.id} shop={shop} />
+                  {!shop.parent && (
+                    <InviteShop key={"invite-" + shop.id} shop={shop} />
+                  )}
+                  {!shop.parent && (
+                    <Branches
+                      key={"branches-" + shop.id}
+                      shop={shop}
+                      open={(branch) => {
+                        I(branch);
+                        window.scrollTo(0, 0);
+                      }}
+                    />
+                  )}
                   <Staff key={"staff-" + shop.id} shop={shop} />
                   <Features
                     key={"features-" + shop.id}
@@ -230,10 +250,18 @@ export default function Post({
                   refresh={refresh}
                 />
               )}
-              {shop.role === "owner" && (
+              {shop.role === "owner" && shop.parent && (
+                <p className="notice">
+                  {t(shop.enabled ? "branchCovered" : "branchWaiting", {
+                    shop: shop.main_shop!,
+                  })}
+                </p>
+              )}
+              {shop.role === "owner" && !shop.parent && (
                 <div className="notice">
                   <strong>
-                    {t("bill")} · {t("trial")}
+                    {t("bill")}
+                    {!shop.customer && " · " + t("trial", cost(chosen))}
                   </strong>
                   {shop.customer && shop.trial_end! > Date.now() && (
                     <p>
@@ -255,7 +283,12 @@ export default function Post({
                       })}
                     </p>
                   )}
-                  {!shop.customer && !shop.trial_end && <p>{t("intro")}</p>}
+                  {!shop.customer && !shop.trial_end && (
+                    <>
+                      <p>{t("intro", cost(chosen))}</p>
+                      <PlanPicker value={chosen.id} set={setPlan} />
+                    </>
+                  )}
                   {!shop.customer && !!shop.trial_end ? (
                     <p>
                       {shop.enabled
@@ -273,14 +306,16 @@ export default function Post({
                       onClick={async () => {
                         const { data, error } = await db!.rpc("billing", {
                           shop: id,
+                          plan: shop.customer ? undefined : chosen.id,
                         });
-                        if (error) F(true);
+                        if (error) setBillError(problem(error));
                         else location.assign(data.url);
                       }}
                     >
                       {t(shop.customer ? "portal" : "checkout")}
                     </button>
                   )}
+                  {billError && <p role="alert">{t(billError)}</p>}
                 </div>
               )}
               {!posts.length && <p>{t("emptyDeals")}</p>}
@@ -331,6 +366,12 @@ export default function Post({
                       {t(end === d.id ? "confirmEnd" : "finish")}
                     </button>
                   </div>
+                  {db &&
+                    shop.role === "owner" &&
+                    shop.enabled &&
+                    (shop.features?.includes("boosts") || !!d.boosted) && (
+                      <Boost d={d} />
+                    )}
                   {keptNote.id === d.id && (
                     <p role="status">{t(keptNote.text)}</p>
                   )}
@@ -373,6 +414,7 @@ function Editor({
     !!had || !!shop.features?.includes(name);
   const waiting = !!current && current.opens! > Date.now();
   const t = useTranslations(),
+    { pick, category } = useOptions(),
     [bag, setBag] = useState(!!d?.bag && can("bags", current?.bag)),
     [drop, setDrop] = useState(!!d?.drop && can("drops", current?.drop)),
     [flash, setFlash] = useState(!!d?.flash && can("flash", current?.flash)),
@@ -383,7 +425,9 @@ function Editor({
     [offer, O] = useState(!!d?.offer),
     [cat, C] = useState(
       d?.category ||
-        (categories.includes(shop.category || "") ? shop.category! : "bakery"),
+        (pick(shop.category).includes(shop.category || "")
+          ? shop.category!
+          : "bakery"),
     ),
     // Everything in here already has a sensible answer.
     [more, setMore] = useState(!!current);
@@ -718,9 +762,9 @@ function Editor({
           <label>
             {t("category")}
             <select value={cat} onChange={(e) => C(e.target.value)}>
-              {categories.map((k) => (
+              {pick(cat).map((k) => (
                 <option key={k} value={k}>
-                  {t(k)}
+                  {category(k)}
                 </option>
               ))}
             </select>

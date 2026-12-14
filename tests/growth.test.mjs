@@ -349,8 +349,13 @@ test("a shop paying through Stripe gets the month as credit", async () => {
   expect(quiet).toHaveBeenCalled();
   quiet.mockRestore();
   const mock = vi.fn(async (url) =>
-    String(url).includes("/prices/")
-      ? Response.json({ id: "p", unit_amount: 2999, currency: "gbp" })
+    String(url).includes("/subscriptions/sub_1")
+      ? Response.json({
+          id: "sub_1",
+          items: {
+            data: [{ price: { id: "p", unit_amount: 2999, currency: "gbp" } }],
+          },
+        })
       : Response.json({ id: "cbtxn_1" }),
   );
   vi.stubGlobal("fetch", mock);

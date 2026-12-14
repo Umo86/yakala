@@ -68,6 +68,9 @@ These live in worker/perks.ts and app/perks.tsx; the rules are applied by trigge
 - First pick is the default reward for inviting a friend. After the friend's first collection, both can reserve scheduled deals up to 24 hours before they open, for the number of days set under Rules. Flash deals are left out. It only does something when shops use Scheduled deals.
 - Offers can repeat on chosen days and London times. With a limit per customer or in total, the customer signs in and taps "Use now" in the shop, which counts one use and shows a 15-minute timer for staff.
 - The booking page in a shop profile must be an https address. The food-saving badge counts only collected items that have a weight.
+- A branch is an approved shop with its own deals, staff and page. It has no plan of its own: it is live while its main shop is. The number allowed comes from the plan.
+- Categories, plans and the boost price are edited in the admin panel. Whether a category is food is fixed when it is added. The Standard plan uses `STRIPE_PRICE`, so keep its amount the same in Stripe. Changing a plan's price creates a new Stripe price for new shops only.
+- A boost is a one-off Stripe payment that starts when the `checkout.session.completed` webhook arrives. It lifts the deal for customers within 3 miles in the default order, marked as sponsored. If the deal has already ended, the payment is refunded.
 - "Most wanted" shows shops how many customers want each product, never who they are or what they typed.
 - Every deal has a link (#deal/<id>), a WhatsApp button and a story-sized picture for Instagram, drawn on the phone by lib/share.ts.
 
@@ -92,7 +95,7 @@ Only a verified webhook followed by a current Stripe subscription lookup grants 
 
 ## Current scope
 
-Applications, review, marketplace filters, postcode search, mapping, listing management and test billing are implemented. Maps use OpenStreetMap by default with an optional public Mapbox token. Postcodes are looked up with postcodes.io. Sign-in, reservations, QR collection, expiry and strikes work in the connected build. The listing feed is capped at 200 entries. Notifications and the admin panel work in the connected build too. Branches, paid boosts, recurring offers and the legal pages remain future work.
+Applications, review, marketplace filters, postcode search, mapping, listing management and test billing are implemented. Maps use OpenStreetMap by default with an optional public Mapbox token. Postcodes are looked up with postcodes.io. Sign-in, reservations, QR collection, expiry and strikes work in the connected build. The listing feed is capped at 200 entries. Notifications and the admin panel work in the connected build too.
 
 ## Vendor profiles
 

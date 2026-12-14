@@ -1,3 +1,4 @@
+import { useOptions } from "./options";
 import { useCallback, useEffect, useState } from "react";
 import { useMessages, useTranslations } from "next-intl";
 import { ArrowLeft, Bell, BellRing, ChevronRight, X } from "lucide-react";
@@ -40,6 +41,7 @@ export default function Inbox({
   open: (n: Notice) => void;
   changed: () => void;
 }) {
+  const { category } = useOptions();
   const t = useTranslations(),
     words = useMessages() as Record<string, string>,
     moment = useMoment();
@@ -174,7 +176,7 @@ export default function Inbox({
             {settings.searches.map((s) => {
               const name = [
                 s.words,
-                s.category && t(s.category),
+                s.category && category(s.category),
                 s.max && "≤ £" + (s.max / 100).toFixed(2),
                 s.radius && "≤ " + s.radius + " mi",
                 ...s.tags.map((k) => t(k)),

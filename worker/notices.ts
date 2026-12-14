@@ -1,7 +1,7 @@
 import { SignJWT, importJWK } from "jose";
 import type { Config } from "./billing";
 import { check } from "./store";
-import { categories } from "../lib/business";
+import { kinds } from "./options";
 import { fold, wording, type Notice } from "../lib/notices";
 import { inDeal } from "../lib/products";
 import en from "../messages/en.json";
@@ -189,7 +189,7 @@ export async function notices(
       check(
         typeof words === "string" &&
           words.length <= 80 &&
-          (category === "" || categories.includes(category)) &&
+          (category === "" || (await kinds(env)).has(category)) &&
           (fold(words) || category) &&
           number(max, 1000000) &&
           number(radius, 100) &&

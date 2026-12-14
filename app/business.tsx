@@ -9,12 +9,11 @@ import {
 } from "lucide-react";
 import { db } from "./account";
 import { PaperLinks } from "./legal";
+import { useOptions } from "./options";
 import { shopInvite, type Start } from "./growth";
 import {
   type Application,
   type Details,
-  categories,
-  foods,
   sample,
   thumbnail,
 } from "../lib/business";
@@ -38,6 +37,7 @@ export default function Business({
   navigate: (r: string) => void;
 }) {
   const t = useTranslations(),
+    { category, isFood } = useOptions(),
     locale = useLocale();
   const [items, setItems] = useState<Application[]>([]),
     [edit, setEdit] = useState<Start | null>(first),
@@ -258,7 +258,7 @@ export default function Business({
                     <div>
                       <h2>{row.name}</h2>
                       <p>
-                        {t(row.category)} ·{" "}
+                        {category(row.category)} ·{" "}
                         {new Date(row.submitted).toLocaleDateString(
                           locale === "tr" ? "tr-TR" : "en-GB",
                         )}
@@ -273,7 +273,7 @@ export default function Business({
                   </p>
                   <p>{row.hours}</p>
                   <p>{row.phone}</p>
-                  {review && foods.includes(row.category) && (
+                  {review && isFood(row.category) && (
                     <p>
                       {t(row.registered ? "registeredYes" : "registeredNo")}
                     </p>
@@ -283,6 +283,11 @@ export default function Business({
                       {row.known_phone
                         ? t("claimCheck", { phone: row.known_phone })
                         : t("claimCheckNone")}
+                    </p>
+                  )}
+                  {row.main_shop && (
+                    <p className="notice">
+                      {t("branchOf", { shop: row.main_shop })}
                     </p>
                   )}
                   {review && row.inviter && (
@@ -299,7 +304,7 @@ export default function Business({
                       {t("manage")}
                     </button>
                   )}
-                  {!review && row.status === "rejected" && (
+                  {!review && row.status === "rejected" && !row.main_shop && (
                     <button className="link" onClick={() => start(row)}>
                       {t("again")}
                     </button>
@@ -385,6 +390,7 @@ function ShopForm({
   cancel: () => void;
 }) {
   const t = useTranslations(),
+    { category: label, isFood, pick, cost } = useOptions(),
     [fields, set] = useState(initial),
     [reading, read] = useState(false),
     [err, fail] = useState(""),
@@ -411,7 +417,7 @@ function ShopForm({
       phone: phone.replace(/[\s()-]/g, ""),
       hours: hours.trim(),
       logo,
-      registered: foods.includes(category) && !!fields.registered,
+      registered: isFood(category) && !!fields.registered,
     };
     if (
       values.name.length < 2 ||
@@ -428,9 +434,9 @@ function ShopForm({
   }
   return (
     <form className="shop" onSubmit={save}>
-      <p>{t("intro")}</p>
+      <p>{t("intro", cost())}</p>
       <strong>
-        {t("trial")} · {t("commission")}
+        {t("trial", cost())} · {t("commission")}
       </strong>
       {!db && (
         <button
@@ -456,9 +462,9 @@ function ShopForm({
                 value={fields.category || "food"}
                 onChange={(e) => set({ ...fields, category: e.target.value })}
               >
-                {categories.map((c) => (
+                {pick(fields.category).map((c) => (
                   <option key={c} value={c}>
-                    {t(c)}
+                    {label(c)}
                   </option>
                 ))}
               </select>
@@ -521,7 +527,7 @@ function ShopForm({
             </button>
           </div>
         )}
-        {foods.includes(fields.category || "food") && (
+        {isFood(fields.category || "food") && (
           <>
             <label className="switch">
               <input

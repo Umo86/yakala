@@ -14,7 +14,8 @@ import {
 import { db, problem } from "./account";
 import { PaperLinks } from "./legal";
 import { pounds } from "./reservations";
-import { categories, type Details } from "../lib/business";
+import { type Details } from "../lib/business";
+import { useOptions } from "./options";
 import { london, type Shop } from "../lib/market";
 
 const INVITED = "yakala-shop-invite";
@@ -51,6 +52,7 @@ export function Join({
   start: (details: Start) => void;
   mine: (() => void) | null;
 }) {
+  const { category, cost } = useOptions();
   const t = useTranslations(),
     [shop, setShop] = useState<Profile | null>(null),
     [gone, setGone] = useState(false);
@@ -94,7 +96,7 @@ export function Join({
             <div>
               <h2>{shop.name}</h2>
               <p>
-                {t(shop.category)} · {shop.address}, {shop.postcode}
+                {category(shop.category)} · {shop.address}, {shop.postcode}
               </p>
               {shop.hours && <p>{shop.hours}</p>}
             </div>
@@ -114,7 +116,7 @@ export function Join({
           </button>
         )}
       </div>
-      <p>{t("joinPrice")}</p>
+      <p>{t("joinPrice", cost())}</p>
       <h2>{t("joinHow")}</h2>
       <ol className="steps">
         {[1, 2, 3].map((n) => (
@@ -141,6 +143,7 @@ export function Join({
 
 /** Shops that have not joined, if Yakala has chosen to show any. */
 export function Unclaimed({ open }: { open: (id: string) => void }) {
+  const { category } = useOptions();
   const t = useTranslations(),
     [rows, setRows] = useState<Profile[]>([]);
   useEffect(() => {
@@ -163,7 +166,7 @@ export function Unclaimed({ open }: { open: (id: string) => void }) {
           <div>
             <strong>{s.name}</strong>
             <p>
-              {t(s.category)} · {s.postcode}
+              {category(s.category)} · {s.postcode}
             </p>
           </div>
           <button
@@ -377,6 +380,7 @@ export function MonthReport({ shop, opened }: { shop: Shop; opened: boolean }) {
 
 /** A link for another shop. The owner gets a free month when that shop starts posting. */
 export function InviteShop({ shop }: { shop: Shop }) {
+  const { cost } = useOptions();
   const t = useTranslations(),
     [open, setOpen] = useState(false),
     [data, setData] = useState<any>(null),
@@ -410,7 +414,9 @@ export function InviteShop({ shop }: { shop: Shop }) {
                 onClick={() =>
                   window.open(
                     "https://wa.me/?text=" +
-                      encodeURIComponent(t("inviteShopText") + " " + link),
+                      encodeURIComponent(
+                        t("inviteShopText", cost()) + " " + link,
+                      ),
                     "_blank",
                     "noopener",
                   )
@@ -455,6 +461,7 @@ export function Prospects({
   rows: any[];
   act: (action: string, body: object) => Promise<boolean>;
 }) {
+  const { category, pick } = useOptions();
   const t = useTranslations(),
     [adding, setAdding] = useState(false),
     [sure, setSure] = useState(""),
@@ -490,9 +497,9 @@ export function Prospects({
           <label>
             {t("category")}
             <select name="category">
-              {categories.map((k) => (
+              {pick().map((k) => (
                 <option key={k} value={k}>
-                  {t(k)}
+                  {category(k)}
                 </option>
               ))}
             </select>
@@ -541,7 +548,7 @@ export function Prospects({
             {!!s.claimed && <span className="badge">{t("claimed")}</span>}
           </div>
           <p>
-            {t(s.category)} · {s.address}, {s.postcode}
+            {category(s.category)} · {s.address}, {s.postcode}
             {s.phone && " · " + s.phone}
           </p>
           {!s.claimed && (

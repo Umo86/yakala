@@ -11,7 +11,7 @@ export const db =
         async rpc(action: string, body: unknown = {}) {
           try {
             const res = await fetch(
-              (/^(marketplace$|reviews$|claims$|auth\/)/.test(action)
+              (/^(marketplace$|options$|reviews$|claims$|auth\/)/.test(action)
                 ? "/api/"
                 : "/api/private/") + action,
               {
@@ -68,6 +68,11 @@ const problems = [
   "offer_once",
   "offer_daily",
   "offer_full",
+  "branch_limit",
+  "submission_limit",
+  "plan_gone",
+  "boost_on",
+  "boost_late",
 ];
 /** The translation key that explains an error from the server. */
 export const problem = (e: any): string =>

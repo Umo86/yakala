@@ -6,6 +6,7 @@ export const features = [
   "drops",
   "flash",
   "stamps",
+  "boosts",
 ];
 /** A flash deal lasts three hours at most. */
 export const FLASH = 3 * 3600000;

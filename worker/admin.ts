@@ -1,6 +1,8 @@
 import type { Config } from "./billing";
 import { check } from "./store";
-import { categories } from "../lib/business";
+import { kinds } from "./options";
+import { weeks } from "./weeks";
+import { money } from "./money";
 const DAY = 86400000;
 const id = (x: unknown): x is string =>
   typeof x === "string" && x.length > 0 && x.length < 80;
@@ -79,11 +81,13 @@ export async function admin(
         now - 30 * DAY,
         now,
       ).first();
+    case "admin_weeks":
+      return weeks(env, now);
     case "admin_shops":
       return (
         await q(
           `SELECT b.id,json_extract(a.details,'$.name') AS name,json_extract(a.details,'$.postcode') AS postcode,p.email,
-            b.suspended,b.suspend_reason,b.free_until,b.featured,b.status,b.trial_end,b.period_end,
+            b.suspended,b.suspend_reason,b.free_until,b.featured,b.parent IS NOT NULL AS branch,b.status,b.trial_end,b.period_end,
             b.id IN (SELECT id FROM active_shops) AS live
            FROM businesses b JOIN applications a ON a.id=b.id JOIN profiles p ON p.id=a.applicant
            WHERE name LIKE ?1 ESCAPE '\\' OR postcode LIKE ?1 ESCAPE '\\' OR p.email LIKE ?1 ESCAPE '\\'
@@ -117,7 +121,7 @@ export async function admin(
         hours: word("hours", 0, 350),
       };
       check(
-        categories.includes(details.category) &&
+        (await kinds(env)).has(details.category) &&
           /^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/.test(details.postcode) &&
           (!details.phone || /^([+]44|0)\d{9,10}$/.test(details.phone)),
       );
@@ -280,7 +284,8 @@ export async function admin(
           `SELECT d.id,json_extract(d.details,'$.title') AS title,json_extract(d.details,'$.photo') AS photo,
             json_extract(d.details,'$.price') AS price,json_extract(d.details,'$.allergens') AS allergens,
             json_extract(d.details,'$.use_by') AS use_by,d.stock,d.ends,json_extract(a.details,'$.name') AS shop,
-            (SELECT count(*) FROM reservations WHERE deal=d.id AND status='reserved') AS open
+            (SELECT count(*) FROM reservations WHERE deal=d.id AND status='reserved') AS open,
+            (SELECT max(until) FROM boosts WHERE deal=d.id) AS boosted
            FROM deals d JOIN applications a ON a.id=d.business
            WHERE d.ended=0 AND d.ends>?1 AND (title LIKE ?2 ESCAPE '\\' OR shop LIKE ?2 ESCAPE '\\')
            ORDER BY d.created DESC LIMIT 100`,
@@ -424,6 +429,6 @@ export async function admin(
         ).all()
       ).results;
     default:
-      check(false, 404);
+      return money(q, change, action, body, now);
   }
 }
