@@ -9,7 +9,8 @@ import Counter from "./counter";
 import { Features, Sales, Staff, Templates } from "./tools";
 import { useMoment } from "./reservations";
 import { ReviewDesk } from "./perks";
-import { MostWanted } from "./daily";
+import { MostWanted, ShareBadge } from "./daily";
+import { offerDetails, OfferFields, useWhen } from "./offers";
 import { InviteShop, MonthReport, PostAgain } from "./growth";
 import {
   shops,
@@ -51,6 +52,7 @@ export default function Post({
     [kept, setKept] = useState(0),
     [keptNote, setKeptNote] = useState({ id: "", text: "" }),
     moment = useMoment(),
+    when = useWhen(),
     t = useTranslations();
   useEffect(() => {
     let live = true;
@@ -199,6 +201,13 @@ export default function Post({
                     shop={shop}
                     opened={report}
                   />
+                  {shop.rescued! >= 1000 && (
+                    <ShareBadge
+                      key={"badge-" + shop.id}
+                      grams={shop.rescued!}
+                      shop={shop.name}
+                    />
+                  )}
                   <InviteShop key={"invite-" + shop.id} shop={shop} />
                   <Staff key={"staff-" + shop.id} shop={shop} />
                   <Features
@@ -282,8 +291,10 @@ export default function Post({
                     <div>
                       <h2>{d.title}</h2>
                       <p>
-                        {d.time} · £{d.price.toFixed(2)} ·{" "}
+                        {when(d)} · £{d.price.toFixed(2)} ·{" "}
                         {d.offer ? t("offers") : t("left", { n: d.stock })}
+                        {!!(d.limit || d.cap) &&
+                          " · " + t("usedTimes", { n: d.used || 0 })}
                       </p>
                       {d.opens! > Date.now() && (
                         <p>
@@ -437,6 +448,8 @@ function Editor({
         ...coords,
         bag: !offer && bag,
         flash: !offer && flash,
+        ...(offer ? offerDetails(data) : {}),
+        serve: food ? v("serve") || null : null,
         drop:
           !offer && drop && !flash
             ? { floor: Math.round(+v("floor") * 100), hours: +v("hours") }
@@ -465,9 +478,13 @@ function Editor({
       await done();
     } catch (e: any) {
       F(
-        ["locError", "imageError", "invalidDeal", "badFloor"].includes(
-          e.message,
-        )
+        [
+          "locError",
+          "imageError",
+          "invalidDeal",
+          "badFloor",
+          "badDays",
+        ].includes(e.message)
           ? e.message
           : problem(e),
       );
@@ -697,6 +714,7 @@ function Editor({
               <option value="offer">{t("offers")}</option>
             </select>
           </label>
+          {offer && <OfferFields d={d || null} />}
           <label>
             {t("category")}
             <select value={cat} onChange={(e) => C(e.target.value)}>
@@ -825,6 +843,17 @@ function Editor({
                   </label>
                 ))}
               </div>
+              <label>
+                {t("serve")}
+                <select name="serve" defaultValue={d?.serve || ""}>
+                  <option value="">{t("serveNone")}</option>
+                  {["takeaway", "dine_in", "both"].map((k) => (
+                    <option key={k} value={k}>
+                      {t(k)}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {!offer && (
                 <label>
                   {t("weight")}

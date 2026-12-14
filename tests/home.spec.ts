@@ -33,8 +33,8 @@ test("location, search, owner, admin and offline fallback", async ({
   context,
 }) => {
   await page.goto("/");
-  await page.getByText("Green Lanes, N4", { exact: true }).click();
-  await page.getByText("Wood Green, N22", { exact: true }).click();
+  await page.getByRole("button", { name: "Green Lanes, N4" }).click();
+  await page.getByRole("button", { name: "Wood Green, N22" }).click();
   await expect(page.locator("article").first()).toContainText("Ege Pide");
   await page.getByRole("searchbox").fill("baklava");
   await expect(page.locator("article")).toHaveCount(1);

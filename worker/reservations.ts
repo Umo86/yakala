@@ -47,11 +47,13 @@ export async function reserve(env: Config, uid: string, body: any) {
     env,
     `INSERT INTO reservations(id,deal,business,customer,quantity,price,title,created,starts,expires,code,nonce,original,grams)
      SELECT ?,d.id,d.business,p.id,?,?,json_extract(d.details,'$.title'),?,
-      MAX(?,unixepoch(json_extract(d.details,'$.starts'))*1000),
-      MIN(d.ends,MAX(?,unixepoch(json_extract(d.details,'$.starts'))*1000)+json_extract(d.details,'$.minutes')*60000),?,?,
+      MAX(?,unixepoch(json_extract(d.details,'$.starts'))*1000,d.opens),
+      MIN(d.ends,MAX(?,unixepoch(json_extract(d.details,'$.starts'))*1000,d.opens)+json_extract(d.details,'$.minutes')*60000),?,?,
       json_extract(d.details,'$.original'),coalesce(json_extract(d.details,'$.grams'),0)
      FROM deals d JOIN active_shops b ON b.id=d.business JOIN profiles p ON p.id=? JOIN settings s
-     WHERE d.id=? AND d.ended=0 AND d.ends>? AND d.opens<=? AND d.details=? AND d.stock>=? AND p.banned_until<=?
+     WHERE d.id=? AND d.ended=0 AND d.ends>? AND d.details=?
+      AND (d.opens<=? OR (p.early_until>? AND d.opens<=? AND NOT coalesce(json_extract(d.details,'$.flash'),0)))
+      AND d.stock>=? AND p.banned_until<=?
       AND (SELECT count(*) FROM reservations WHERE customer=p.id AND status='reserved')<s.max_open+(p.extra_until>?)
       AND (SELECT count(*) FROM reservations WHERE customer=p.id AND created>?)<10`,
     key,
@@ -65,8 +67,10 @@ export async function reserve(env: Config, uid: string, body: any) {
     uid,
     target,
     now,
-    now,
     deal.details,
+    now,
+    now,
+    now + 24 * HOUR,
     quantity,
     now,
     now,

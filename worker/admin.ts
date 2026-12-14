@@ -324,7 +324,7 @@ export async function admin(
             body[k] >= limits[k][0] &&
             body[k] <= limits[k][1],
         );
-      check(["off", "slot", "pardon"].includes(body.referral_reward));
+      check(["off", "slot", "pardon", "early"].includes(body.referral_reward));
       return change(
         [
           "SELECT ? AS label",

@@ -63,6 +63,11 @@ const problems = [
   "flash_limit",
   "flash_end",
   "duplicate",
+  "offer_gone",
+  "offer_closed",
+  "offer_once",
+  "offer_daily",
+  "offer_full",
 ];
 /** The translation key that explains an error from the server. */
 export const problem = (e: any): string =>
@@ -76,6 +81,7 @@ const nobody = {
   follows: [] as string[],
   wishes: [] as string[],
   near: null as string | null,
+  early: false,
   invites: [] as { id: string; shop: string }[],
 };
 export function useAccount() {

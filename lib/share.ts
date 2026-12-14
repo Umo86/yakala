@@ -80,3 +80,40 @@ export async function story(d: {
   if (!blob) throw Error("picture");
   return new File([blob], "yakala.jpg", { type: "image/jpeg" });
 }
+
+/** A square picture saying how much food was saved. */
+export async function badge(d: { big: string; line: string; who?: string }) {
+  const mark = new Image();
+  await new Promise((resolve, reject) => {
+    mark.onload = resolve;
+    mark.onerror = reject;
+    mark.src = "/mark.svg";
+  });
+  const c = document.createElement("canvas");
+  c.width = c.height = 1080;
+  const g = c.getContext("2d")!,
+    write = (text: string, y: number, size: number, weight = 700) => {
+      g.font = `${weight} ${size}px "DM Sans Variable", sans-serif`;
+      g.fillText(text, 540, y, 860);
+    };
+  g.fillStyle = "#087c50";
+  g.fillRect(0, 0, 1080, 1080);
+  g.fillStyle = "white";
+  g.beginPath();
+  g.roundRect(70, 70, 940, 940, 64);
+  g.fill();
+  g.drawImage(mark, 480, 150, 120, 120);
+  g.textAlign = "center";
+  g.fillStyle = "#087c50";
+  write(d.big, 560, 210, 800);
+  g.fillStyle = "#152e25";
+  write(d.line, 670, 54);
+  if (d.who) write(d.who, 780, 54, 800);
+  g.fillStyle = "#596860";
+  write("Yakala · " + location.host, 920, 36, 600);
+  const blob = await new Promise<Blob | null>((done) =>
+    c.toBlob(done, "image/jpeg", 0.92),
+  );
+  if (!blob) throw Error("picture");
+  return new File([blob], "yakala-badge.jpg", { type: "image/jpeg" });
+}

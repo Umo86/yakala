@@ -620,7 +620,7 @@ function Rules({ s, act }: { s: any; act: Act }) {
       <label>
         {t("set_referral_reward")}
         <select name="referral_reward" defaultValue={s.referral_reward}>
-          {["slot", "pardon", "off"].map((k) => (
+          {["early", "slot", "pardon", "off"].map((k) => (
             <option key={k} value={k}>
               {t("reward_" + k)}
             </option>

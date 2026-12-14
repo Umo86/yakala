@@ -1,11 +1,14 @@
 import { catalog, Deal } from "./catalog";
 import { db } from "../app/account";
+import { openNow } from "./features";
 export type Point = { lat: number; lng: number };
 export type Shop = {
   logo?: string;
   category?: string;
   bio?: string;
   publicPhone?: string;
+  booking?: string;
+  rescued?: number;
   role?: string;
   trial_end?: number;
   customer?: boolean;
@@ -37,14 +40,50 @@ export const centres = [
   { lat: 51.547, lng: -0.075 },
 ];
 export const diet = ["halal", "vegetarian", "vegan"];
-export const tags = [...diet, "now"];
+export const tags = [...diet, "dine_in", "takeaway", "now"];
 export const blank = {
   category: "",
+  area: "",
   max: "",
   radius: "",
   tags: [] as string[],
 };
 export type Filter = typeof blank;
+// The parts of London where most of our shops are.
+const places: Record<string, string> = {
+  E2: "Bethnal Green",
+  E5: "Clapton",
+  E8: "Dalston",
+  E9: "Hackney",
+  E17: "Walthamstow",
+  EN1: "Enfield",
+  EN3: "Enfield",
+  N1: "Islington",
+  N4: "Green Lanes",
+  N8: "Hornsey",
+  N9: "Edmonton",
+  N13: "Palmers Green",
+  N15: "Harringay",
+  N16: "Stoke Newington",
+  N17: "Tottenham",
+  N18: "Edmonton",
+  N21: "Winchmore Hill",
+  N22: "Wood Green",
+};
+/** The first half of the postcode in an address: "N4" from "…, N4 1AA". */
+export function district(address = "") {
+  const full = [
+    ...address
+      .toUpperCase()
+      .matchAll(/\b([A-Z]{1,2}\d[A-Z\d]?) ?\d[A-Z]{2}\b/g),
+  ].at(-1);
+  // The sample shops only have the first half.
+  return (
+    (full || address.match(/\b([A-Z]{1,2}\d[A-Z\d]?)(?=, London$)/))?.[1] || ""
+  );
+}
+export const placeName = (code: string) =>
+  places[code] ? places[code] + ", " + code : code;
 export const distances = (p: Point, q: Point) =>
   Math.round(
     690 *
@@ -162,6 +201,8 @@ export function convert(d: any, s: Shop): Deal {
     logo: s.logo,
     bio: s.bio,
     publicPhone: s.publicPhone,
+    booking: s.booking,
+    rescued: s.rescued,
     shopCategory: s.category,
     shopId: s.id,
     featured: s.featured,
@@ -184,29 +225,39 @@ export function convert(d: any, s: Shop): Deal {
     distance: centres.map((p) => distances(d, p)),
   };
 }
-export async function market(): Promise<Deal[]> {
+/** All open deals. With `early`, also those that open within a day. */
+export async function market(early = false): Promise<Deal[]> {
   if (!db)
     return [...getDemo(), ...catalog.map(enrich)].map((d) => ({
       ...d,
       ...JSON.parse(sessionStorage.getItem("profile-" + d.shopId) || "{}"),
     }));
-  const { data, error } = await db.rpc("marketplace");
+  const [{ data, error }, soon] = await Promise.all([
+    db.rpc("marketplace"),
+    early ? db.rpc("early_deals") : { data: [] },
+  ]);
   if (error) throw error;
-  return data.map(({ deal, shop, ...s }: any) =>
+  // A deal can open between the two answers.
+  const known = new Set(data.map((r: any) => r.deal.id));
+  return [
+    ...(soon.data || []).filter((r: any) => !known.has(r.deal.id)),
+    ...data,
+  ].map(({ deal, shop, ...s }: any) =>
     convert(deal, { ...s, id: deal.business_id, name: shop }),
   );
 }
 export function matches(d: Deal, filter: Filter, miles: number, now: number) {
-  const { category, max, radius, tags } = filter;
+  const { category, area, max, radius, tags } = filter;
   const time = london(new Date(now)).slice(-5);
   return (
     (!category || d.category === category) &&
+    (!area || district(d.address) === area) &&
     (!max || d.price <= Number(max)) &&
     (!radius || miles <= Number(radius)) &&
     tags.every((tag) =>
       tag === "now"
         ? d.starts
-          ? Date.parse(d.starts) <= now
+          ? Date.parse(d.starts) <= now && openNow(d, now)
           : time >= d.time.slice(0, 5) &&
             time < d.time.slice(-5) &&
             (!d.offer ||
@@ -215,7 +266,9 @@ export function matches(d: Deal, filter: Filter, miles: number, now: number) {
                   london(new Date(now)).slice(0, 10) + "T12:00Z",
                 ).getUTCDay(),
               ))
-        : d.tags?.includes(tag),
+        : tag === "dine_in" || tag === "takeaway"
+          ? d.serve === tag || d.serve === "both"
+          : d.tags?.includes(tag),
     )
   );
 }

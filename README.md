@@ -65,6 +65,9 @@ These live in worker/perks.ts and app/perks.tsx; the rules are applied by trigge
 - A shop that invites another earns one free month when the new shop posts its first deal. Shops billed through Stripe get one month as credit on the next bill; others get a month of free access.
 - Owners and staff are told about each reservation. Shops that have not posted by their usual time (or a time the owner picks) get one reminder that day. Owners are told on the 1st that last month is ready to read.
 - Each shop location is looked up once. Later deals reuse it.
+- First pick is the default reward for inviting a friend. After the friend's first collection, both can reserve scheduled deals up to 24 hours before they open, for the number of days set under Rules. Flash deals are left out. It only does something when shops use Scheduled deals.
+- Offers can repeat on chosen days and London times. With a limit per customer or in total, the customer signs in and taps "Use now" in the shop, which counts one use and shows a 15-minute timer for staff.
+- The booking page in a shop profile must be an https address. The food-saving badge counts only collected items that have a weight.
 - "Most wanted" shows shops how many customers want each product, never who they are or what they typed.
 - Every deal has a link (#deal/<id>), a WhatsApp button and a story-sized picture for Instagram, drawn on the phone by lib/share.ts.
 

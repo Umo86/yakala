@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import QRCode from "qrcode";
+import { ShareBadge } from "./daily";
 import { db, problem } from "./account";
 import { pounds, useMoment, type Booking } from "./reservations";
 import { london, type Shop } from "../lib/market";
@@ -468,6 +469,7 @@ export function Perks({ back }: { back: () => void }) {
               </div>
             </dl>
             <p>{t("savedHint")}</p>
+            {data.saved.grams >= 100 && <ShareBadge grams={data.saved.grams} />}
           </section>
           {data.rewards.length > 0 && (
             <>
@@ -522,6 +524,11 @@ export function Perks({ back }: { back: () => void }) {
                 })}
               </p>
             </section>
+          )}
+          {data.refer.early_until > Date.now() && (
+            <p className="notice">
+              {t("earlyUntil", { date: moment(data.refer.early_until) })}
+            </p>
           )}
           {data.refer.extra_until > Date.now() && (
             <p className="notice">

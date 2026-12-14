@@ -34,10 +34,12 @@ import {
   Point,
   london,
   enrich,
+  diet,
+  district,
 } from "../lib/market";
 import { matches } from "../lib/market";
 import Post from "./post";
-import Reservations, { forgetReservations } from "./reservations";
+import Reservations, { forgetReservations, useMoment } from "./reservations";
 import { ArrowRight, ArrowLeft } from "lucide-react";
 import { Banner, Vendors, Storefront, directory } from "./vendors";
 import Dashboard from "./dashboard";
@@ -50,6 +52,7 @@ import { Join, keepShopInvite, Unclaimed, type Start } from "./growth";
 import Legal, { PaperLinks, papers } from "./legal";
 import { ReportProblem } from "./safety";
 import { Countdown, Share, Wishes } from "./daily";
+import { Limits, OfferPass, Reach, useWhen } from "./offers";
 import { inDeal } from "../lib/products";
 import { foods } from "../lib/business";
 export default function Page() {
@@ -77,6 +80,8 @@ export default function Page() {
 }
 function Home({ lang, change }: { lang: string; change: () => void }) {
   const t = useTranslations(),
+    when = useWhen(),
+    moment = useMoment(),
     account = useAccount();
   const [area, A] = useState(0),
     [view, V] = useState("discover"),
@@ -169,7 +174,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     [failed, fail] = useState(false);
   async function refresh() {
     try {
-      itemsSet(await market());
+      itemsSet(await market(account.early));
       fail(false);
     } catch {
       fail(true);
@@ -186,7 +191,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
       clearInterval(timer);
       clearInterval(update);
     };
-  }, [account.uid]);
+  }, [account.uid, account.early]);
   useEffect(() => {
     const fresh = items.find((d) => d.id === detail.id);
     if (fresh) D(fresh);
@@ -197,7 +202,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     history.replaceState(null, "", location.pathname);
     setRoute("");
     // Alerts can be about deals posted after this list was loaded.
-    market()
+    market(account.early)
       .then((rows) => {
         itemsSet(rows);
         const wanted = rows.find((d) => String(d.id) === id);
@@ -246,6 +251,8 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
       ? distances(position, { lat: d.lat!, lng: d.lng! })
       : d.distance[area];
   const active = items.filter((d) => !d.ends || d.end > now);
+  // Deals this customer may reserve before everyone else.
+  const early = (d: Deal) => account.early && !!now && d.opens! > now;
   const groups = directory(active, miles),
     group = groups.find((x) => x.d.shopId === route.slice(6));
   const home = view === "discover" && !shopRoute && !all && !paper;
@@ -302,7 +309,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           )
           .sort((a, b) =>
             sort === "sort"
-              ? +!!b.flash - +!!a.flash || miles(a) - miles(b)
+              ? +early(b) - +early(a) ||
+                +!!b.flash - +!!a.flash ||
+                miles(a) - miles(b)
               : sort === "end"
                 ? closing(a) - closing(b)
                 : a.price - b.price,
@@ -321,18 +330,24 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
           {miles(d)} mi
         </div>
         <h2>{d.title || t(d.key)}</h2>
-        {(d.bag || d.drop || d.flash) && (
+        {(d.bag || d.drop || d.flash || d.serve || early(d)) && (
           <div className="row extras">
+            {early(d) && (
+              <small className="first">
+                {t("firstPick", { time: moment(d.opens!) })}
+              </small>
+            )}
             {d.flash && <Countdown end={d.end} />}
             {d.bag && <small>{t("bag")}</small>}
             {d.drop && <small>{t("dropping")}</small>}
+            {d.serve && <small>{t(d.serve)}</small>}
           </div>
         )}
         <div className="row muted">
           <Clock3 size={15} />
           {(!d.starts || (d.today && !!d.stock)) &&
             t(d.stock ? "today" : "valid")}{" "}
-          {d.time}
+          {when(d)}
         </div>
         <div className="row price">
           £{d.price.toFixed(2)} <s>£{d.old.toFixed(2)}</s>
@@ -667,6 +682,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
             )}
             {!shopRoute && !all && view !== "book" && (
               <Toolbar
+                areas={[...new Set(active.map((d) => district(d.address)))]
+                  .filter(Boolean)
+                  .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))}
                 filter={filter}
                 set={(f) => {
                   setTold("");
@@ -704,7 +722,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                       category: filter.category,
                       max: +filter.max ? Math.round(+filter.max * 100) : null,
                       radius: +filter.radius || null,
-                      tags: filter.tags.filter((k) => k !== "now"),
+                      tags: filter.tags.filter((k) => diet.includes(k)),
                       ...(position || centres[area]),
                     })
                   }
@@ -899,14 +917,20 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               ))}
             </>
           ) : modal === "offer" ? (
-            <div className="empty">
-              <h2>{detail.shop}</h2>
-              <p>{t("offerLabel")}</p>
-              <h1>{detail.title || t(detail.key)}</h1>
-              <strong>£{detail.price.toFixed(2)}</strong>
-              <p>{detail.time}</p>
-              {!db && <p>{t("demo")}</p>}
-            </div>
+            <OfferPass
+              key={"pass-" + detail.id}
+              d={detail}
+              title={detail.title || t(detail.key)}
+              changed={refresh}
+              signIn={
+                account.uid
+                  ? null
+                  : () => {
+                      setResume(true);
+                      M("account");
+                    }
+              }
+            />
           ) : modal === "deal" ? (
             <>
               <img className="rounded-xl" src={detail.photo} alt="" />
@@ -953,6 +977,10 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                     {t("window")} · {detail.minutes}
                   </p>
                 )}
+                {detail.offer && <Limits d={detail} />}
+                <div className="reach">
+                  <Reach d={detail} />
+                </div>
                 <a
                   className="wide"
                   href={
@@ -1016,6 +1044,11 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                       price: "£" + (detail.price * quantity).toFixed(2),
                     })}
                   </button>
+                  {early(detail) && (
+                    <p className="notice">
+                      {t("firstPickNote", { time: moment(detail.opens!) })}
+                    </p>
+                  )}
                   <p>{t("reserveNote", { n: detail.minutes! })}</p>
                 </div>
               )}

@@ -134,13 +134,13 @@ test("a customer earns stamps, reviews, invites, disputes and leaves", async ({
   await bob.goto(baseURL + "/#shop/" + shop);
   await bob.reload();
   await expect(bob.locator("section.reviews")).toContainText("Come again!");
-  await expect(bob.locator(".stampLine")).toContainText("Collect 2 times");
+  await expect(bob.getByText("Collect 2 times")).toBeVisible();
   await bob.screenshot({ path: "test-results/p-shop.png", fullPage: true });
   await fits(bob);
 
   // Ann is told about her reward, then disputes a strike, in Turkish.
   expect(
-    (await rpc(ann, "inbox", {})).filter((n: any) => n.kind === "ref_slot"),
+    (await rpc(ann, "inbox", {})).filter((n: any) => n.kind === "ref_early"),
   ).toHaveLength(1);
   const missed = await rpc(ann, "reserve", { target: deal.id, quantity: 1 });
   expect(await rpc(owner, "no_show", { target: missed })).toBe(true);
@@ -187,7 +187,7 @@ test("a customer earns stamps, reviews, invites, disputes and leaves", async ({
     .getByRole("button", { name: "Settings" })
     .click();
   await expect(admin.getByLabel("Reward for inviting a friend")).toHaveValue(
-    "slot",
+    "early",
   );
   await fits(admin);
 

@@ -232,6 +232,11 @@ test("savings count what was collected, at the price it was reserved for", async
 });
 
 test("a friend's first collection gives the referrer one more open reservation", async () => {
+  const rules = await call("admin", "admin_settings");
+  await call("admin", "admin_save_settings", {
+    ...rules,
+    referral_reward: "slot",
+  });
   const { code } = (await call("ann", "my_perks")).refer;
   expect(code).toMatch(/^[A-Z0-9]{8}$/);
   expect((await call("ann", "my_perks")).refer.code).toBe(code);

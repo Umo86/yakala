@@ -1,7 +1,15 @@
 import { useEffect, useState, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Map, SlidersHorizontal, List, Navigation } from "lucide-react";
-import { blank, Filter, tags, Point, gps, lookup } from "../lib/market";
+import {
+  blank,
+  Filter,
+  tags,
+  Point,
+  gps,
+  lookup,
+  placeName,
+} from "../lib/market";
 import { categories } from "../lib/business";
 import { Deal } from "../lib/catalog";
 export function Locate({ set }: { set: (p: Point, label: string) => void }) {
@@ -62,7 +70,9 @@ export function Toolbar({
   set,
   map,
   flip,
+  areas,
 }: {
+  areas: string[];
   filter: Filter;
   set: (v: Filter) => void;
   map: boolean;
@@ -89,6 +99,23 @@ export function Toolbar({
           {t("filters")}
           {filter.radius || filter.max || filter.tags.length > 0 ? " •" : ""}
         </button>
+        {(areas.length > 1 || filter.area) && (
+          <select
+            className={filter.area ? "areaPick on" : "areaPick"}
+            aria-label={t("areaPick")}
+            value={filter.area}
+            onChange={(e) => set({ ...filter, area: e.target.value })}
+          >
+            <option value="">{t("areaAll")}</option>
+            {[
+              ...new Set([...areas, ...(filter.area ? [filter.area] : [])]),
+            ].map((k) => (
+              <option key={k} value={k}>
+                {placeName(k)}
+              </option>
+            ))}
+          </select>
+        )}
         <button onClick={flip}>
           {map ? <List /> : <Map />}
           {t(map ? "list" : "map")}

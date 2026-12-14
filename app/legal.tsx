@@ -94,7 +94,7 @@ const en: Record<PaperName, Paper> = {
       ],
       [
         "2. Customers",
-        "We keep your email address and language, your reservations, missed pickups, reviews, stamps, rewards, followed shops, product alerts, saved searches and problem reports, and whether a friend invited you.",
+        "We keep your email address and language, your reservations, missed pickups, reviews, stamps, rewards, followed shops, product alerts, saved searches, the limited offers you use and problem reports, and whether a friend invited you.",
         "We don't ask customers for a name or phone number.",
       ],
       [
@@ -225,7 +225,7 @@ const tr: Record<PaperName, Paper> = {
       ],
       [
         "2. Müşteriler",
-        "E-posta adresinizi ve dilinizi, rezervasyonlarınızı, almadığınız siparişleri, yorumlarınızı, damgalarınızı, ödüllerinizi, takip ettiğiniz işletmeleri, ürün bildirimlerinizi, kayıtlı aramalarınızı, sorun bildirimlerinizi ve bir arkadaşınızın sizi davet edip etmediğini saklarız.",
+        "E-posta adresinizi ve dilinizi, rezervasyonlarınızı, almadığınız siparişleri, yorumlarınızı, damgalarınızı, ödüllerinizi, takip ettiğiniz işletmeleri, ürün bildirimlerinizi, kayıtlı aramalarınızı, kullandığınız sınırlı kampanyaları, sorun bildirimlerinizi ve bir arkadaşınızın sizi davet edip etmediğini saklarız.",
         "Müşterilerden ad veya telefon numarası istemeyiz.",
       ],
       [

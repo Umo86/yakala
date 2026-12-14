@@ -27,6 +27,8 @@ import type { Shop } from "../lib/market";
 import { db } from "./account";
 import { Rating } from "./perks";
 import { Hygiene } from "./safety";
+import { Reach } from "./offers";
+import { useKilos } from "./daily";
 import { foods, ratings } from "../lib/business";
 
 export function EditShop({
@@ -63,6 +65,7 @@ export function EditShop({
               /[ ()-]/g,
               "",
             ),
+            booking: String(values.get("booking")).trim(),
             ...(food
               ? {
                   hygiene: String(values.get("hygiene")),
@@ -73,6 +76,8 @@ export function EditShop({
           };
           if (
             details.hours.length < 3 ||
+            (details.booking &&
+              !/^https:\/\/\S+\.\S+$/.test(details.booking)) ||
             (details.publicPhone &&
               !/^([+]44|0)\d{9,10}$/.test(details.publicPhone))
           )
@@ -119,6 +124,17 @@ export function EditShop({
             type="tel"
             defaultValue={data.publicPhone}
             maxLength={24}
+          />
+        </label>
+        <label>
+          {t("bookingLink")}
+          <input
+            name="booking"
+            type="url"
+            placeholder="https://"
+            pattern="https://.+"
+            defaultValue={data.booking}
+            maxLength={350}
           />
         </label>
         {food && (
@@ -271,6 +287,7 @@ export function Storefront({
 }) {
   const { d, rows, distance } = group,
     t = useTranslations(),
+    kilos = useKilos(),
     [copy, set] = useState("");
   return (
     <>
@@ -425,6 +442,12 @@ export function Storefront({
               {d.publicPhone}
             </a>
           )}
+          {d.rescued! >= 1000 && (
+            <p className="row stampLine">
+              <Leaf />
+              {t("shopRescued", { kg: kilos(d.rescued!) })}
+            </p>
+          )}
           {d.stamps && (
             <p className="row stampLine">
               <Stamp />
@@ -460,6 +483,7 @@ export function Storefront({
               <Navigation />
               {t("directions")}
             </a>
+            <Reach d={{ ...d, publicPhone: undefined }} />
             <button
               onClick={async () => {
                 try {

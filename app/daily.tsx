@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Bell,
   Check,
+  Award,
   Image,
   MessageCircle,
   TrendingUp,
@@ -12,7 +13,8 @@ import { db } from "./account";
 import { products } from "../lib/products";
 import type { Deal } from "../lib/catalog";
 import type { Point, Shop } from "../lib/market";
-import { story } from "../lib/share";
+import { badge, story } from "../lib/share";
+import { useWhen } from "./offers";
 
 /** "Flash deal · 42:10", counting down to the end. */
 export function Countdown({ end }: { end: number }) {
@@ -38,11 +40,66 @@ export function Countdown({ end }: { end: number }) {
   );
 }
 
+/** "4.2 kg", or "4,2 kg" in Turkish. */
+export function useKilos() {
+  const locale = useLocale();
+  return (grams: number) =>
+    (grams / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) + " kg";
+}
+/** Opens the phone's share sheet with a picture, or saves it where there is none. */
+async function send(file: File, text: string) {
+  if (navigator.canShare?.({ files: [file] }))
+    try {
+      await navigator.share({ files: [file], text });
+      return "";
+    } catch (e: any) {
+      if (e.name === "AbortError") return "";
+    }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return "pictureSaved";
+}
+/** A picture of the food saved by a customer, or by a shop when it is named. */
+export function ShareBadge({ grams, shop }: { grams: number; shop?: string }) {
+  const t = useTranslations(),
+    kg = useKilos()(grams),
+    [note, setNote] = useState("");
+  return (
+    <div className="share">
+      <button
+        disabled={note === "busy"}
+        onClick={async () => {
+          setNote("busy");
+          try {
+            setNote(
+              await send(
+                await badge({ big: kg, line: t("badgeLine"), who: shop }),
+                (shop ? t("badgeShop", { shop, kg }) : t("badgeMine", { kg })) +
+                  " " +
+                  location.origin,
+              ),
+            );
+          } catch {
+            setNote("pictureFailed");
+          }
+        }}
+      >
+        <Award />
+        {t("shareBadge")}
+      </button>
+      {note && <p role="status">{t(note)}</p>}
+    </div>
+  );
+}
 /** Send a deal to friends on WhatsApp, or as a picture for Instagram. */
 export function Share({ d, title }: { d: Deal; title: string }) {
   const t = useTranslations(),
     [note, setNote] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    when = useWhen();
   const price = "£" + d.price.toFixed(2),
     was = "£" + d.old.toFixed(2);
   const text = t("dealText", { title, shop: d.shop, price, was });
@@ -57,21 +114,9 @@ export function Share({ d, title }: { d: Deal; title: string }) {
         shop: d.shop,
         price,
         was,
-        when: d.time,
+        when: when(d),
       });
-      const save = () => {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(file);
-        a.download = file.name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        setNote("pictureSaved");
-      };
-      if (navigator.canShare?.({ files: [file] }))
-        await navigator
-          .share({ files: [file], text: text + " " + link() })
-          .catch((e) => e.name === "AbortError" || save());
-      else save();
+      setNote(await send(file, text + " " + link()));
     } catch {
       setNote("pictureFailed");
     }

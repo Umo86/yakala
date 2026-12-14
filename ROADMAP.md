@@ -27,9 +27,9 @@ From the owner's to-do list of 13 December 2026 and the original brief. Tick an 
 
 - [x] The shop sees each reservation straight away (phone alert, and the counter refreshes every 15 seconds)
 - [x] QR check-in at pickup
-- [ ] "Invite a friend" where both get first pick of tomorrow's deals (invitations exist, with a different reward)
+- [x] "Invite a friend" where both get first pick of tomorrow's deals
 - [x] Share a deal to WhatsApp and Instagram (Instagram gets a story-sized picture; it has no link sharing)
-- [ ] Filter deals by area (an area picker and distance filter exist)
+- [x] Filter deals by area
 
 ## Bringing people back daily
 
@@ -51,9 +51,9 @@ From the owner's to-do list of 13 December 2026 and the original brief. Tick an 
 
 ## Rest of the original brief
 
-- [ ] Recurring offers, dine-in or takeaway, redemption limits, call and book buttons
+- [x] Recurring offers, dine-in or takeaway, redemption limits, call and book buttons
 - [ ] Several branches per business
-- [ ] Waste-saved badge to share
+- [x] Waste-saved badge to share
 - [ ] Paid boosts (Stripe test mode)
 - [ ] Admin-managed categories and plans
 - [ ] Install prompt, accessibility and speed pass

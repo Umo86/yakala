@@ -94,6 +94,7 @@ export async function perks(env: Config, user: any, action: string, body: any) {
           ...friends,
           ...rule,
           extra_until: user.extra_until,
+          early_until: user.early_until,
           pardons: user.pardons,
         },
       };
@@ -265,8 +266,13 @@ async function everything(env: Config, uid: string, email: string) {
     "SELECT kind,data,created FROM notices WHERE profile=? ORDER BY id DESC",
   );
   const [account] = await list(
-    ["created", "reservations_paused_until", "extra_reservation_until"],
-    "SELECT email,lang AS language,created,banned_until AS reservations_paused_until,want_reminders,want_shops,want_searches,want_orders,want_tips,near_name AS flash_alerts_near,near_lat AS flash_alerts_lat,near_lng AS flash_alerts_lng,ref_code AS referral_code,invited_by IS NOT NULL AS joined_from_a_friend,extra_until AS extra_reservation_until,pardons AS forgiven_pickups_left FROM profiles WHERE id=?",
+    [
+      "created",
+      "reservations_paused_until",
+      "extra_reservation_until",
+      "first_pick_until",
+    ],
+    "SELECT email,lang AS language,created,banned_until AS reservations_paused_until,want_reminders,want_shops,want_searches,want_orders,want_tips,near_name AS flash_alerts_near,near_lat AS flash_alerts_lat,near_lng AS flash_alerts_lng,ref_code AS referral_code,invited_by IS NOT NULL AS joined_from_a_friend,extra_until AS extra_reservation_until,early_until AS first_pick_until,pardons AS forgiven_pickups_left FROM profiles WHERE id=?",
   );
   return {
     exported: new Date().toISOString(),
@@ -274,6 +280,10 @@ async function everything(env: Config, uid: string, email: string) {
     reservations: await list(
       ["created", "starts", "expires", "settled"],
       "SELECT r.title,json_extract(a.details,'$.name') AS shop,r.quantity,r.price AS price_pence,r.original AS original_pence,r.status,r.created,r.starts,r.expires,r.settled FROM reservations r JOIN applications a ON a.id=r.business WHERE r.customer=? ORDER BY r.created DESC",
+    ),
+    offers_used: await list(
+      ["created"],
+      "SELECT json_extract(d.details,'$.title') AS title,json_extract(a.details,'$.name') AS shop,u.created FROM offer_uses u JOIN deals d ON d.id=u.deal JOIN applications a ON a.id=d.business WHERE u.profile=?",
     ),
     strikes: await list(
       ["created", "expires"],
@@ -399,6 +409,7 @@ async function erase(env: Config, user: any, now: number) {
       "waits",
       "searches",
       "wishes",
+      "offer_uses",
       "devices",
       "notices",
       "sessions",
@@ -407,7 +418,7 @@ async function erase(env: Config, user: any, now: number) {
     q("DELETE FROM login_codes WHERE email=?", user.email),
     q("UPDATE profiles SET invited_by=NULL WHERE invited_by=?", uid),
     q(
-      "UPDATE profiles SET email='deleted-'||id,suspended=1,created=0,ref_code=NULL,invited_by=NULL,extra_until=0,pardons=0,banned_until=0,near_lat=NULL,near_lng=NULL,near_name=NULL WHERE id=?",
+      "UPDATE profiles SET email='deleted-'||id,suspended=1,created=0,ref_code=NULL,invited_by=NULL,extra_until=0,early_until=0,pardons=0,banned_until=0,near_lat=NULL,near_lng=NULL,near_name=NULL WHERE id=?",
       uid,
     ),
   ]);
