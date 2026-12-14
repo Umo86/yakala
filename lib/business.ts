@@ -7,6 +7,10 @@ export const categories = [
   "clothing",
   "other",
 ];
+/** Shops and deals in these categories follow the food rules. */
+export const foods = ["food", "grocery", "bakery"];
+export const ratings = ["", "5", "4", "3", "2", "1", "0", "awaiting", "exempt"];
+export const reasons = ["unsafe", "allergens", "wrong", "refused", "other"];
 export type Details = {
   name: string;
   category: string;
@@ -15,6 +19,7 @@ export type Details = {
   phone: string;
   hours: string;
   logo: string | null;
+  registered?: boolean;
 };
 export type Application = Details & {
   id: string;
@@ -31,6 +36,7 @@ export const sample: Details = {
   phone: "02079460000",
   hours: "Mon–Sat 08:00–18:00",
   logo: null,
+  registered: true,
 };
 export async function thumbnail(file: File) {
   if (

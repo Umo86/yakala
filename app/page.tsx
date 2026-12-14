@@ -46,6 +46,9 @@ import Inbox from "./inbox";
 import { Invitations } from "./tools";
 import { keepReferral, Perks, Privacy, ShopReviews } from "./perks";
 import { Bell } from "lucide-react";
+import Legal, { PaperLinks, papers } from "./legal";
+import { ReportProblem } from "./safety";
+import { foods } from "../lib/business";
 export default function Page() {
   const [lang, L] = useState("en");
   useEffect(() => {
@@ -117,7 +120,8 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const shopRoute = route.startsWith("#shop/"),
-    all = route === "#shops";
+    all = route === "#shops",
+    paper = papers.find((k) => route === "#" + k);
   const visit = (d: Deal) => {
     M("");
     R("");
@@ -218,7 +222,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
   const active = items.filter((d) => !d.ends || d.end > now);
   const groups = directory(active, miles),
     group = groups.find((x) => x.d.shopId === route.slice(6));
-  const home = view === "discover" && !shopRoute && !all;
+  const home = view === "discover" && !shopRoute && !all && !paper;
   const visibleGroups = groups.filter(({ d }) =>
     (d.shop + " " + d.address)
       .toLocaleLowerCase(lang)
@@ -418,7 +422,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
         {db && account.invites.length > 0 && (
           <Invitations invites={account.invites} done={account.reload} />
         )}
-        {role === "post" ? (
+        {paper && !role ? (
+          <Legal name={paper} back={() => go("discover")} />
+        ) : role === "post" ? (
           <Post
             key={account.uid}
             mode={role}
@@ -449,7 +455,8 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 else if (/^(reward|ref_slot|ref_pardon)$/.test(n.kind))
                   R("perks");
                 else if (n.kind === "shop_rejected") R("apply");
-                else if (n.kind === "invited") go("discover");
+                else if (n.kind === "report") R("admin");
+                else if (/^(invited|report_done)$/.test(n.kind)) go("discover");
                 else go("book");
               }}
             />
@@ -716,6 +723,14 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 </button>
               </div>
             )}
+            {db && shopRoute && group && (
+              <ReportProblem
+                key={"report-" + group.d.shopId + account.uid}
+                shop={group.d.shopId!}
+                uid={account.uid}
+                signIn={() => M("account")}
+              />
+            )}
             <footer>
               <button
                 onClick={() => (db && !account.uid ? M("account") : R("apply"))}
@@ -728,6 +743,7 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                 {t("views")}
                 <ChevronRight />
               </button>
+              <PaperLinks />
             </footer>
           </>
         )}
@@ -817,6 +833,9 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
                   {t("allergens")} ·{" "}
                   {detail.allergens || (!detail.title ? t("sampleFood") : "—")}
                 </p>
+                {foods.includes(detail.category!) && (
+                  <p className="askFirst">{t("askAllergens")}</p>
+                )}
                 {detail.use_by && (
                   <p>
                     {t("useBy")} · {detail.use_by}
@@ -906,6 +925,16 @@ function Home({ lang, change }: { lang: string; change: () => void }) {
               >
                 {t(favorites.includes(detail.id) ? "remove" : "save")}
               </button>
+              <ReportProblem
+                key={"report-" + detail.id + account.uid}
+                shop={detail.shopId!}
+                deal={String(detail.id)}
+                uid={account.uid}
+                signIn={() => {
+                  setResume(true);
+                  M("account");
+                }}
+              />
             </>
           ) : (
             <Account

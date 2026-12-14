@@ -8,10 +8,12 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { db } from "./account";
+import { PaperLinks } from "./legal";
 import {
   type Application,
   type Details,
   categories,
+  foods,
   sample,
   thumbnail,
 } from "../lib/business";
@@ -264,6 +266,11 @@ export default function Business({
                   </p>
                   <p>{row.hours}</p>
                   <p>{row.phone}</p>
+                  {review && foods.includes(row.category) && (
+                    <p>
+                      {t(row.registered ? "registeredYes" : "registeredNo")}
+                    </p>
+                  )}
                   {row.reason && (
                     <p className="notice">
                       <strong>{t("reason")} · </strong>
@@ -387,6 +394,7 @@ function ShopForm({
       phone: phone.replace(/[\s()-]/g, ""),
       hours: hours.trim(),
       logo,
+      registered: foods.includes(category) && !!fields.registered,
     };
     if (
       values.name.length < 2 ||
@@ -496,6 +504,34 @@ function ShopForm({
             </button>
           </div>
         )}
+        {foods.includes(fields.category || "food") && (
+          <>
+            <label className="switch">
+              <input
+                type="checkbox"
+                required
+                checked={!!fields.registered}
+                onChange={(e) =>
+                  set({ ...fields, registered: e.target.checked })
+                }
+              />
+              {t("registered")}
+            </label>
+            <p>
+              {t("registerHint")}{" "}
+              <a
+                className="link"
+                href="https://www.gov.uk/food-business-registration"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("registerHow")}
+              </a>
+            </p>
+          </>
+        )}
+        <p>{t("applyTerms")}</p>
+        <PaperLinks apart />
         {err && <p role="alert">{t(err)}</p>}
         <div className="row">
           <button className="primary">

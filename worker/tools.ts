@@ -125,6 +125,7 @@ export async function tools(
           best_before: null,
         },
         0,
+        body.confirmed,
       );
       return true;
     }

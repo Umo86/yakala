@@ -48,6 +48,11 @@ test("an owner uses the optional business tools", async ({
     .getByRole("button", { name: /^Post now/ })
     .first()
     .click();
+  await owner.getByLabel(/^I confirm this item/).check();
+  await owner
+    .getByRole("button", { name: /^Post now/ })
+    .first()
+    .click();
   await expect(owner.getByText("Posted. It's live now.")).toBeVisible();
   await owner.screenshot({
     path: "test-results/t-templates.png",

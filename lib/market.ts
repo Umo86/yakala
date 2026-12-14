@@ -23,6 +23,8 @@ export type Shop = {
   tell?: boolean;
   features?: string[];
   rule?: { goal: number; reward: string };
+  hygiene?: string;
+  registered?: boolean;
   rating?: number | null;
   ratings?: number;
   stamps?: { goal: number; reward: string } | null;
@@ -161,6 +163,7 @@ export function convert(d: any, s: Shop): Deal {
     shopCategory: s.category,
     shopId: s.id,
     featured: s.featured,
+    hygiene: s.hygiene,
     rating: s.rating,
     ratings: s.ratings,
     stamps: s.stamps,

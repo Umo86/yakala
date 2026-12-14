@@ -55,7 +55,7 @@ test("applications, publishing, expiry, billing and signed events", async () => 
     lng: 0,
   };
   await expect(
-    call("owner", "publish_deal", { shop, details }),
+    call("owner", "publish_deal", { confirmed: true, shop, details }),
   ).rejects.toMatchObject({ status: 403 });
   const mock = vi.fn(async (url, opts) => {
     const route = String(url);
@@ -90,15 +90,16 @@ test("applications, publishing, expiry, billing and signed events", async () => 
     "UPDATE businesses SET status='trialing',trial_end=(unixepoch()+600)*1000",
   );
   await expect(
-    call("other", "publish_deal", { shop, details }),
+    call("other", "publish_deal", { confirmed: true, shop, details }),
   ).rejects.toMatchObject({ status: 403 });
   await expect(
     call("owner", "publish_deal", {
+      confirmed: true,
       shop,
       details: { ...details, price: 500 },
     }),
   ).rejects.toMatchObject({ status: 400 });
-  await call("owner", "publish_deal", { shop, details });
+  await call("owner", "publish_deal", { confirmed: true, shop, details });
   const update = {
     shop,
     details: {

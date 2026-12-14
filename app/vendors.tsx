@@ -26,6 +26,8 @@ import type { Deal } from "../lib/catalog";
 import type { Shop } from "../lib/market";
 import { db } from "./account";
 import { Rating } from "./perks";
+import { Hygiene } from "./safety";
+import { foods, ratings } from "../lib/business";
 
 export function EditShop({
   shop,
@@ -42,6 +44,7 @@ export function EditShop({
         ...shop,
         ...JSON.parse(sessionStorage.getItem("profile-" + shop.id) || "{}"),
       };
+  const food = foods.includes(shop.category || "");
   return (
     <details className="profileEditor">
       <summary>
@@ -60,6 +63,13 @@ export function EditShop({
               /[ ()-]/g,
               "",
             ),
+            ...(food
+              ? {
+                  hygiene: String(values.get("hygiene")),
+                  registered:
+                    !!data.registered || values.get("registered") === "on",
+                }
+              : {}),
           };
           if (
             details.hours.length < 3 ||
@@ -111,6 +121,31 @@ export function EditShop({
             maxLength={24}
           />
         </label>
+        {food && (
+          <>
+            <label>
+              {t("hygiene")}
+              <select name="hygiene" defaultValue={data.hygiene || ""}>
+                {ratings.map((k) => (
+                  <option key={k} value={k}>
+                    {!k
+                      ? t("hygieneNone")
+                      : /^\d$/.test(k)
+                        ? t("hygieneOf", { n: k })
+                        : t("hygiene_" + k)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>{t("hygieneHint")}</p>
+            {!data.registered && (
+              <label className="switch">
+                <input type="checkbox" name="registered" />
+                {t("registered")}
+              </label>
+            )}
+          </>
+        )}
         <button className="primary" disabled={msg === "busy"}>
           {t("update")}
         </button>
@@ -381,6 +416,9 @@ export function Storefront({
             <Clock3 />
             {d.hours}
           </p>
+          {foods.includes(d.shopCategory || d.category!) && (
+            <Hygiene value={d.hygiene} />
+          )}
           {d.publicPhone && (
             <a className="row" href={"tel:" + d.publicPhone}>
               <Phone />

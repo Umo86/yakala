@@ -69,6 +69,7 @@ export async function admin(
           (SELECT count(*) FROM active_shops) AS shops,
           (SELECT count(*) FROM applications WHERE status='pending') AS pending,
           (SELECT count(*) FROM strikes WHERE appeal IS NOT NULL AND answer IS NULL AND waived=0) AS appeals,
+          (SELECT count(*) FROM reports WHERE closed IS NULL) AS reports,
           (SELECT count(*) FROM reviews WHERE reported=1 AND hidden=0) AS reported,
           (SELECT count(*) FROM deals d JOIN active_shops b ON b.id=d.business WHERE d.ended=0 AND d.ends>?2) AS deals,
           (SELECT count(*) FROM reservations WHERE created>?1) AS reservations,
@@ -289,6 +290,32 @@ export async function admin(
         q("UPDATE strikes SET answer=? WHERE id=?", note, target),
         q(
           "INSERT INTO notices(profile,kind,ref,data,created) SELECT s.customer,'appeal_rejected','appeal:'||s.id,json_object('title',r.title,'note',s.answer),? FROM strikes s JOIN reservations r ON r.id=s.reservation WHERE s.id=?",
+          now,
+          target,
+        ),
+      );
+    case "admin_reports":
+      return (
+        await q(
+          `SELECT r.id,r.reason,r.words,r.created,r.closed,r.answer,p.email,r.business,b.suspended,json_extract(a.details,'$.name') AS shop,
+            r.deal,json_extract(d.details,'$.title') AS title,coalesce(d.ended=0 AND d.ends>?,0) AS live,
+            (SELECT count(*) FROM reservations WHERE deal=r.deal AND status='reserved') AS open
+           FROM reports r JOIN profiles p ON p.id=r.reporter JOIN businesses b ON b.id=r.business JOIN applications a ON a.id=b.id LEFT JOIN deals d ON d.id=r.deal
+           ORDER BY r.closed IS NOT NULL,r.reason IN ('unsafe','allergens') DESC,r.created DESC LIMIT 100`,
+          now,
+        ).all()
+      ).results;
+    case "admin_close_report":
+      check(Number.isInteger(target));
+      reason();
+      return change(
+        [
+          "SELECT json_extract(a.details,'$.name')||' · '||r.reason AS label FROM reports r JOIN applications a ON a.id=r.business WHERE r.id=? AND r.closed IS NULL",
+          target,
+        ],
+        q("UPDATE reports SET closed=?,answer=? WHERE id=?", now, note, target),
+        q(
+          "INSERT INTO notices(profile,kind,ref,data,created) SELECT r.reporter,'report_done','report_done:'||r.id,json_object('shop',json_extract(a.details,'$.name'),'note',r.answer),? FROM reports r JOIN applications a ON a.id=r.business WHERE r.id=?",
           now,
           target,
         ),

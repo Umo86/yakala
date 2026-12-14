@@ -22,6 +22,7 @@ const one = (query, ...args) => ({ ...sql.prepare(query).get(...args) });
 const post = (more = {}) =>
   call("owner", "publish_deal", {
     shop,
+    confirmed: true,
     details: {
       title: "Simit bag",
       category: "bakery",

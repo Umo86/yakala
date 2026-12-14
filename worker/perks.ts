@@ -283,6 +283,10 @@ async function everything(env: Config, uid: string, email: string) {
       ["created"],
       "SELECT json_extract(a.details,'$.name') AS shop,v.stars,v.words,v.reply,v.created FROM reviews v JOIN applications a ON a.id=v.business WHERE v.customer=?",
     ),
+    problem_reports: await list(
+      ["created", "closed"],
+      "SELECT json_extract(a.details,'$.name') AS shop,r.reason,r.words,r.created,r.closed,r.answer FROM reports r JOIN applications a ON a.id=r.business WHERE r.reporter=?",
+    ),
     stamp_cards: await list(
       [],
       "SELECT json_extract(a.details,'$.name') AS shop,c.stamps FROM cards c JOIN applications a ON a.id=c.business WHERE c.profile=?",
@@ -382,6 +386,8 @@ async function erase(env: Config, user: any, now: number) {
     ),
     q("UPDATE strikes SET appeal=NULL,answer=NULL WHERE customer=?", uid),
     q("DELETE FROM reviews WHERE customer=?", uid),
+    // A problem somebody still has to look into stays, without the email address.
+    q("DELETE FROM reports WHERE reporter=? AND closed IS NOT NULL", uid),
     ...[
       "cards",
       "rewards",

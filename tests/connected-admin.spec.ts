@@ -74,6 +74,7 @@ test("follow, get an alert, and be looked after by an admin", async ({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         shop: "seed-shop-5",
+        confirmed: true,
         details: {
           title,
           category: "food",
@@ -195,9 +196,8 @@ test("follow, get an alert, and be looked after by an admin", async ({
   await expect(admin.locator("article")).toHaveCount(6);
   await admin.screenshot({ path: "test-results/a-shops.png" });
   await admin
+    .locator(".sections")
     .getByRole("button", { name: "Deals", exact: true })
-    .or(admin.locator(".sections button").nth(4))
-    .first()
     .click();
   await admin.getByRole("searchbox").fill(title);
   await admin.locator(".codeForm button").click();

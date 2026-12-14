@@ -1961,6 +1961,82 @@ section.reviews h2 {
 .reward .ticketCode {
   border-radius: 16px;
 }
+.detailText .askFirst {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff1dc;
+  color: #7a3608;
+  font-weight: 650;
+}
+footer .paperLinks {
+  width: 100%;
+}
+.panel .paperLinks,
+.reportBox .row,
+.profileEditor .shop > .primary {
+  margin-top: 10px;
+}
+.paperLinks {
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.paperLinks a,
+.hygiene a {
+  color: var(--green);
+  font-weight: 650;
+  text-decoration: underline;
+}
+.paperLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.legal {
+  max-width: 760px;
+}
+.legal section {
+  margin-top: 26px;
+}
+.legal h2 {
+  margin-bottom: 8px;
+}
+.legal section p {
+  margin: 0 0 10px;
+  line-height: 1.6;
+}
+.reportButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #596860;
+}
+.reportBox {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.reportBox label {
+  display: block;
+  margin: 12px 0;
+  font-weight: 600;
+}
+.reportBox select,
+.reportBox textarea {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #aebeb6;
+  border-radius: 12px;
+  background: white;
+  font-weight: 450;
+}
+.reportBox textarea {
+  min-height: 90px;
+}
 @media (max-width: 374px) {
   header .logo {
     font-size: 21px;

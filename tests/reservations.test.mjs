@@ -64,7 +64,11 @@ beforeEach(async () => {
       .prepare("INSERT INTO profiles(id,email) VALUES(?,?)")
       .run(who, who + "@example.invalid");
   shop = await openShop("owner", "Ada Bakery");
-  await call("owner", "publish_deal", { shop, details: details() });
+  await call("owner", "publish_deal", {
+    confirmed: true,
+    shop,
+    details: details(),
+  });
   deal = (await call("owner", "shop_deals", { shop }))[0].deal.id;
 });
 afterEach(() => {
@@ -213,6 +217,7 @@ test("scanning at the last second gives time to pay", async () => {
 test("extra time never runs past the use-by date", async () => {
   vi.setSystemTime(Date.parse("2026-12-14T23:30:00Z"));
   await call("owner", "publish_deal", {
+    confirmed: true,
     shop,
     details: details({
       title: "Late bag",
@@ -240,6 +245,7 @@ test("a shop cancelling never costs the customer a strike", async () => {
 });
 test("no-show adds a strike but not before collection opens", async () => {
   await call("owner", "publish_deal", {
+    confirmed: true,
     shop,
     details: details({
       title: "Evening bag",
@@ -261,6 +267,7 @@ test("editing keeps reserved prices and counts reservations made meanwhile", asy
   await reserve("ann", 1);
   // Staff opened the form at 3, one sold, and they raise it to 5.
   await call("owner", "publish_deal", {
+    confirmed: true,
     shop,
     target: deal,
     seen: 3,
@@ -271,6 +278,7 @@ test("editing keeps reserved prices and counts reservations made meanwhile", asy
   await reserve("bob", 4);
   await fails(
     call("owner", "publish_deal", {
+      confirmed: true,
       shop,
       target: deal,
       seen: 4,
@@ -281,6 +289,7 @@ test("editing keeps reserved prices and counts reservations made meanwhile", asy
 });
 test("ended, unpaid and offer listings cannot be reserved", async () => {
   await call("owner", "publish_deal", {
+    confirmed: true,
     shop,
     details: details({ title: "Lunch", stock: null }),
   });
@@ -306,7 +315,11 @@ test("photos are stored once and checked", async () => {
     Buffer.from("<svg onload=x>").toString("base64");
   for (const photo of [bad, "https://evil.test/a.webp", null])
     await fails(
-      call("owner", "publish_deal", { shop, details: details({ photo }) }),
+      call("owner", "publish_deal", {
+        confirmed: true,
+        shop,
+        details: details({ photo }),
+      }),
       "bad_photo",
     );
 });

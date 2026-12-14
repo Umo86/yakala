@@ -10,6 +10,7 @@ import {
 import { db, problem } from "./account";
 import { pounds } from "./reservations";
 import { features } from "../lib/features";
+import { foods } from "../lib/business";
 import { StampRule } from "./perks";
 import { london, Shop } from "../lib/market";
 
@@ -101,6 +102,8 @@ export function Templates({
     [rows, setRows] = useState<any[]>([]),
     [busy, setBusy] = useState(""),
     [sure, setSure] = useState(""),
+    [asking, setAsking] = useState(""),
+    [agreed, setAgreed] = useState(false),
     [note, setNote] = useState("");
   const load = useCallback(async () => {
     const { data } = await db!.rpc("shop_templates", { shop: shop.id });
@@ -111,8 +114,14 @@ export function Templates({
   }, [load, count]);
   async function act(action: string, target: string) {
     setBusy(target);
-    const { error } = await db!.rpc(action, { shop: shop.id, target });
+    const { error } = await db!.rpc(action, {
+      shop: shop.id,
+      target,
+      confirmed: agreed,
+    });
     setNote(error ? problem(error) : action + "_ok");
+    setAsking("");
+    setAgreed(false);
     if (action === "post_template") await posted();
     else await load();
     setBusy("");
@@ -138,14 +147,32 @@ export function Templates({
                 {r.stock !== null && " · " + t("left", { n: r.stock })}
               </p>
             </div>
+            {asking === r.id && (
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                />
+                {t("confirmDate")}
+              </label>
+            )}
             <div className="row">
               <button
                 className="primary"
-                disabled={!!busy || shop.enabled === false}
-                aria-label={t(post) + ": " + r.title}
-                onClick={() =>
-                  r.dated ? adapt(r) : act("post_template", r.id)
+                disabled={
+                  !!busy ||
+                  shop.enabled === false ||
+                  (asking === r.id && !agreed)
                 }
+                aria-label={t(post) + ": " + r.title}
+                onClick={() => {
+                  if (r.dated) adapt(r);
+                  else if (foods.includes(r.category) && asking !== r.id) {
+                    setAgreed(false);
+                    setAsking(r.id);
+                  } else act("post_template", r.id);
+                }}
               >
                 {t(busy === r.id ? "busy" : post)}
               </button>

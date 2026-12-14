@@ -272,4 +272,8 @@ export async function tidy(db: D1Database, now: number) {
     .run();
   await db.prepare("DELETE FROM sessions WHERE expires<?").bind(now).run();
   await db.prepare("DELETE FROM bars WHERE until<?").bind(now).run();
+  await db
+    .prepare("DELETE FROM reports WHERE closed<?")
+    .bind(now - 365 * 1440 * MINUTE)
+    .run();
 }

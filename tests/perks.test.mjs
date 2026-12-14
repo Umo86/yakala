@@ -25,6 +25,7 @@ const person = (name, created = Date.now()) =>
 async function post(more = {}) {
   await call("owner", "publish_deal", {
     shop,
+    confirmed: true,
     details: {
       title: "Simit bag",
       category: "bakery",

@@ -1,8 +1,9 @@
-import { categories } from "../lib/business";
+import { categories, foods, ratings } from "../lib/business";
 import type { Config } from "./billing";
 import { cancel, counter, mine, reserve, scan, settle } from "./reservations";
 import { announce, notices } from "./notices";
 import { admin } from "./admin";
+import { safety } from "./safety";
 import { tools } from "./tools";
 import { perks } from "./perks";
 import { priceAt } from "../lib/features";
@@ -64,6 +65,8 @@ export function trial(now: Date) {
 }
 function application(d: any) {
   const { name, category, address, postcode, phone, hours, logo } = d;
+  const registered = d.registered === true;
+  check(registered || !foods.includes(category), 400, "not_registered");
   check(
     text(name, 90, 2) &&
       categories.includes(category) &&
@@ -83,6 +86,7 @@ function application(d: any) {
     phone,
     hours,
     logo,
+    registered,
   });
 }
 function listing(d: any) {
@@ -137,11 +141,7 @@ function listing(d: any) {
   );
   check(
     text(description, 2000, 0) &&
-      text(
-        allergens,
-        1000,
-        ["bakery", "food", "grocery"].includes(category) ? 1 : 0,
-      ),
+      text(allergens, 1000, foods.includes(category) ? 1 : 0),
   );
   for (const day of [use_by, best_before])
     check(
@@ -179,6 +179,13 @@ function listing(d: any) {
     grams,
   });
 }
+/** Food is only posted or changed by somebody who confirms its date. */
+const inDate = (details: any, confirmed: unknown) =>
+  check(
+    confirmed === true || !foods.includes(details.category),
+    400,
+    "confirm_date",
+  );
 /** Saves a new deal. A later "opens" keeps it hidden until then. */
 export async function insertDeal(
   env: Config,
@@ -186,7 +193,9 @@ export async function insertDeal(
   shop: string,
   details: any,
   opens: number,
+  confirmed: unknown,
 ) {
+  inDate(details, confirmed);
   const q = (sql: string, ...params: any[]) =>
     env.DB.prepare(sql).bind(...params);
   const now = Date.now(),
@@ -199,7 +208,7 @@ export async function insertDeal(
   ).first<{ n: number }>();
   check(recent!.n < 40, 429, "slow_down");
   const r = await q(
-    "INSERT INTO deals(id,business,details,ends,stock,created,opens,announced) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (" +
+    "INSERT INTO deals(id,business,details,ends,stock,created,opens,announced,confirmed,confirmed_by) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (" +
       ACCESS +
       ")",
     id,
@@ -210,6 +219,8 @@ export async function insertDeal(
     now,
     opens,
     opens ? 0 : 1,
+    confirmed === true ? now : null,
+    confirmed === true ? uid : null,
     uid,
     shop,
   ).run();
@@ -238,6 +249,7 @@ function present(r: any) {
     publicPhone,
     category,
     pic,
+    hygiene,
   } = JSON.parse(r.store);
   const details = JSON.parse(r.details);
   return {
@@ -260,6 +272,7 @@ function present(r: any) {
     hours,
     pic,
     featured: !!r.featured,
+    hygiene,
     rating: r.rating ?? null,
     ratings: r.ratings || 0,
     stamps:
@@ -422,13 +435,16 @@ export async function execute(
           text(details.hours, 350, 3) &&
           typeof details.publicPhone === "string" &&
           (details.publicPhone === "" ||
-            /^([+]44|0)\d{9,10}$/.test(details.publicPhone)),
+            /^([+]44|0)\d{9,10}$/.test(details.publicPhone)) &&
+          (details.hygiene === undefined || ratings.includes(details.hygiene)),
       );
       const result = await q(
-        "UPDATE applications SET details=json_set(details,'$.bio',?,'$.hours',?,'$.publicPhone',?) WHERE id=? AND EXISTS (SELECT 1 FROM memberships WHERE profile=? AND business=? AND role='owner')",
+        "UPDATE applications SET details=json_set(details,'$.bio',?,'$.hours',?,'$.publicPhone',?,'$.hygiene',coalesce(?,json_extract(details,'$.hygiene'),''),'$.registered',json(CASE WHEN ? OR json_extract(details,'$.registered') THEN 'true' ELSE 'false' END)) WHERE id=? AND EXISTS (SELECT 1 FROM memberships WHERE profile=? AND business=? AND role='owner')",
         details.bio,
         details.hours,
         details.publicPhone,
+        details.hygiene ?? null,
+        details.registered === true ? 1 : 0,
         shop,
         uid,
         shop,
@@ -460,6 +476,7 @@ export async function execute(
     case "publish_deal": {
       check(details && text(shop) && (!target || text(target)));
       listing(details);
+      inDate(details, body.confirmed);
       check(await q(ACCESS, uid, shop).first(), 403);
       const now = Date.now(),
         ends = Date.parse(details.ends),
@@ -495,11 +512,13 @@ export async function execute(
           photo: await keep(env, details.photo, 400000, old.photo),
         });
         const r = await q(
-          "UPDATE deals SET details=?,ends=?,opens=?,stock=stock+? WHERE id=? AND business=? AND ended=0 AND ends>? AND (stock IS NULL OR stock+?>=0)",
+          "UPDATE deals SET details=?,ends=?,opens=?,stock=stock+?,confirmed=?,confirmed_by=? WHERE id=? AND business=? AND ended=0 AND ends>? AND (stock IS NULL OR stock+?>=0)",
           data,
           ends,
           waiting ? opens : old.opens,
           change,
+          body.confirmed === true ? now : null,
+          body.confirmed === true ? uid : null,
           target,
           shop,
           now,
@@ -518,6 +537,7 @@ export async function execute(
         shop,
         { ...details, photo: await keep(env, details.photo, 400000) },
         opens,
+        body.confirmed,
       );
       return true;
     }
@@ -532,7 +552,7 @@ export async function execute(
       return true;
     }
     default: {
-      for (const part of [tools, perks]) {
+      for (const part of [tools, perks, safety]) {
         const done = await part(env, user, action, body);
         if (done !== undefined) return done;
       }

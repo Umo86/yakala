@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { renew, turnOff } from "../lib/push";
 import { claimReferral } from "./perks";
+import { PaperLinks } from "./legal";
 
 export const db =
   process.env.NEXT_PUBLIC_WORKER === "1"
@@ -56,6 +57,9 @@ const problems = [
   "reward_used",
   "cancel_plan",
   "admin_stays",
+  "confirm_date",
+  "not_registered",
+  "already_reported",
 ];
 /** The translation key that explains an error from the server. */
 export const problem = (e: any): string =>
@@ -243,7 +247,11 @@ export function Account({
           </button>
         </>
       ) : db ? (
-        <SignIn done={done} failed={failed} />
+        <>
+          <SignIn done={done} failed={failed} />
+          <p>{t("signTerms")}</p>
+          <PaperLinks apart />
+        </>
       ) : (
         <p>{t("authoff")}</p>
       )}

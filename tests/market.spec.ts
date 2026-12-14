@@ -13,10 +13,12 @@ test("publish, edit and end a demo deal", async ({ page }) => {
     allergens: "Wheat",
   }))
     await page.locator("[name=" + name + "]").fill(value);
+  await page.locator("[name=confirmed]").check();
   await press("Publish deal");
   await expect(page.locator("article h2")).toHaveText("Fresh buns");
   await press("Edit");
   await page.locator("[name=title]").fill("Fresh rolls");
+  await page.locator("[name=confirmed]").check();
   await press("Save changes");
   await expect(page.locator("article h2")).toHaveText("Fresh rolls");
   await press("End deal");

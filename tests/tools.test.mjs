@@ -35,7 +35,12 @@ const details = (more = {}) => ({
   ...more,
 });
 const post = (more, rest = {}, who = "owner") =>
-  call(who, "publish_deal", { shop, details: details(more), ...rest });
+  call(who, "publish_deal", {
+    shop,
+    details: details(more),
+    confirmed: true,
+    ...rest,
+  });
 const own = async () =>
   (await call("owner", "shop_deals", { shop })).map((r) => r.deal);
 const visible = async () => (await market(DB)).map((r) => r.deal);
@@ -155,7 +160,7 @@ test("templates repost a deal, but never with an old food date", async () => {
   await call("owner", "end_deal", { target: d.id });
   later(2 * DAY);
   let [t] = await call("owner", "shop_templates", { shop });
-  await call("owner", "post_template", { shop, target: t.id });
+  await call("owner", "post_template", { shop, target: t.id, confirmed: true });
   const [again] = await visible();
   expect(again).toMatchObject({ title: "Simit bag", price: 400, stock: 5 });
   expect(Date.parse(again.ends) - Date.now()).toBe(8 * HOUR + MIN);
@@ -166,7 +171,10 @@ test("templates repost a deal, but never with an old food date", async () => {
   [t] = await call("owner", "shop_templates", { shop });
   expect(t).toMatchObject({ title: "Yoghurt", dated: true });
   expect(t.use_by).toBeUndefined();
-  await refused(call("owner", "post_template", { shop, target: t.id }), 409);
+  await refused(
+    call("owner", "post_template", { shop, target: t.id, confirmed: true }),
+    409,
+  );
 });
 
 test("staff are invited by email, accept, and can be removed", async () => {

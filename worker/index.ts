@@ -57,6 +57,8 @@ const acts = new Set([
   "shop_cancel",
   "collect",
   "rate",
+  "report_problem",
+  "admin_close_report",
   "reply_review",
   "delete_account",
   "admin_reject_appeal",

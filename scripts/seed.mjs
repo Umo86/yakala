@@ -92,7 +92,7 @@ out.push(
 shops.forEach(([name, category, address, postcode, hours], pic) => {
   const id = "seed-shop-" + pic;
   out.push(
-    `INSERT INTO applications(id,applicant,details,submitted) VALUES('${id}','seed-owner',${text({ name, category, address: address + ", London", postcode, phone: "02079460000", hours, logo: null, pic })},'${new Date(now).toISOString()}') ON CONFLICT DO NOTHING;`,
+    `INSERT INTO applications(id,applicant,details,submitted) VALUES('${id}','seed-owner',${text({ name, category, address: address + ", London", postcode, phone: "02079460000", hours, logo: null, pic, registered: true, hygiene: "5" })},'${new Date(now).toISOString()}') ON CONFLICT DO NOTHING;`,
   );
   out.push(
     `UPDATE applications SET status='approved',reviewer='seed-admin' WHERE id='${id}' AND status='pending';`,
@@ -102,6 +102,7 @@ shops.forEach(([name, category, address, postcode, hours], pic) => {
   );
 });
 out.push(
+  "UPDATE applications SET details=json_set(details,'$.registered',json('true'),'$.hygiene','5') WHERE id LIKE 'seed-shop-%' AND json_extract(details,'$.hygiene') IS NULL;",
   "INSERT INTO memberships SELECT 'seed-staff',id,'staff' FROM businesses WHERE id LIKE 'seed-shop-%' ON CONFLICT DO NOTHING;",
 );
 deals.forEach(([key, shop, price, original, stock, hours], i) => {
@@ -118,7 +119,14 @@ deals.forEach(([key, shop, price, original, stock, hours], i) => {
     ends: new Date(ends).toISOString(),
     tags: diets[shop],
     description: "",
-    allergens: "Ask staff",
+    allergens: [
+      "Wheat, sesame",
+      "Wheat, milk, pistachio",
+      "None",
+      "Wheat, milk",
+      "Wheat, milk, egg",
+      "Wheat, milk, egg",
+    ][shop],
     use_by: null,
     best_before: null,
     photo: "/" + shop + ".webp",

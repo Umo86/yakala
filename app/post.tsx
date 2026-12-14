@@ -411,6 +411,7 @@ function Editor({
           details,
           target: current?.id || null,
           seen: current?.stock,
+          confirmed: data.get("confirmed") === "on",
           opens: later ? instant(v("opens")) : null,
         });
         if (error) throw error;
@@ -723,6 +724,11 @@ function Editor({
                 />
               </label>
             </div>
+            <label className="switch">
+              <input type="checkbox" name="confirmed" required />
+              {t("confirmDate")}
+            </label>
+            <p>{t("confirmHint")}</p>
           </>
         )}
         {error && <p role="alert">{t(error)}</p>}

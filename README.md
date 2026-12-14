@@ -57,6 +57,13 @@ These live in worker/perks.ts and app/perks.tsx; the rules are applied by trigge
 - Strike disputes: one for each active strike. Admins either remove the strike or keep it with a reason the customer sees.
 - Your data: customers can download a JSON copy or delete their account. Deleting keeps past reservations in the shops' figures, joined only to a random ID, and keeps admin log entries, which can contain an email address. If reservations are paused, a keyed hash of the email is kept until the pause ends. An owner's shop closes too; an active Stripe subscription must be cancelled first.
 
+## Food safety
+
+- Food cannot be posted past its use-by date. Somebody must confirm the date each time a food deal is posted or changed, including from a template; deals.confirmed and deals.confirmed_by record when and who.
+- Food businesses must confirm that they are registered with their local council when they apply. Shops can add their hygiene rating, which is their own statement and links to the official site.
+- "Report a problem" is on every deal and shop page. Every admin is notified, and can remove the deal, suspend the business and answer the customer from the Problems tab. Closed reports are deleted after a year. The code is in worker/safety.ts and app/safety.tsx.
+- The About, Terms and Privacy pages are in app/legal.tsx, at #about, #terms and #privacy. Terms and Privacy are drafts: fill in the text in [brackets], have a solicitor check them, then remove the draft notice. Update Privacy whenever the app stores something new.
+
 The seed adds customer@yakala.test, with sample reviews, and a stamp card at Anadolu Bakery.
 
 ## Admin panel

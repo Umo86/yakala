@@ -6,6 +6,7 @@ import { pounds, useMoment } from "./reservations";
 
 const tabs = [
   "dash",
+  "reports",
   "shops",
   "customers",
   "appeals",
@@ -37,6 +38,7 @@ export default function Admin({
     shops: "admin_shops",
     customers: "admin_customers",
     deals: "admin_deals",
+    reports: "admin_reports",
     appeals: "admin_appeals",
     reviews: "admin_reviews",
     settings: "admin_settings",
@@ -138,6 +140,10 @@ export default function Admin({
       {value &&
         tab === "deals" &&
         value.map((d: any) => <DealRow key={d.id} d={d} act={act} />)}
+      {value && tab === "reports" && !value.length && <p>{t("noReports")}</p>}
+      {value &&
+        tab === "reports" &&
+        value.map((r: any) => <ReportRow key={r.id} r={r} act={act} />)}
       {value && tab === "appeals" && !value.length && <p>{t("noAppeals")}</p>}
       {value &&
         tab === "appeals" &&
@@ -168,6 +174,11 @@ function Stats({
       {s.pending > 0 && (
         <button className="primary" onClick={review}>
           {t("toReview", { n: s.pending })}
+        </button>
+      )}
+      {s.reports > 0 && (
+        <button className="primary" onClick={() => move("reports")}>
+          {t("toReports", { n: s.reports })}
         </button>
       )}
       {s.appeals > 0 && (
@@ -425,6 +436,63 @@ function DealRow({ d, act }: { d: any; act: Act }) {
           act("remove_deal", { target: d.id, note, cancel: !!d.open && cancel })
         }
       />
+    </article>
+  );
+}
+function ReportRow({ r, act }: { r: any; act: Act }) {
+  const t = useTranslations(),
+    moment = useMoment();
+  return (
+    <article className="shop">
+      <div className="row">
+        <h2>{t("why_" + r.reason)}</h2>
+        {!!r.closed && <span className="badge">{t("reportClosed")}</span>}
+      </div>
+      <p>
+        {r.shop}
+        {r.title && " · " + r.title}
+      </p>
+      <p className="notice">“{r.words}”</p>
+      <p>
+        {r.email.startsWith("deleted-") ? t("accountDeleted") : r.email} ·{" "}
+        {moment(r.created)}
+      </p>
+      {r.closed ? (
+        <p>
+          <strong>{t("ourAnswer")}</strong> {r.answer}
+        </p>
+      ) : (
+        <div className="row">
+          {!!r.live && (
+            <Ask
+              label="removeDeal"
+              hint="removeDealHint"
+              option={r.open ? "cancelOpen" : undefined}
+              run={(note, cancel) =>
+                act("remove_deal", {
+                  target: r.deal,
+                  note,
+                  cancel: !!r.open && cancel,
+                })
+              }
+            />
+          )}
+          {r.suspended ? (
+            <p>{t("isSuspended")}</p>
+          ) : (
+            <Ask
+              label="suspendShop"
+              hint="suspendShopHint"
+              run={(note) => act("suspend_shop", { target: r.business, note })}
+            />
+          )}
+          <Ask
+            label="closeReport"
+            hint="closeReportHint"
+            run={(note) => act("close_report", { target: r.id, note })}
+          />
+        </div>
+      )}
     </article>
   );
 }
